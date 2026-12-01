@@ -9,8 +9,6 @@ import {
   type CwStatsData, type LetterPoint, type SessionSummary,
 } from './cwApi';
 
-const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
 const multiplier = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -18,7 +16,6 @@ const multiplier = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, 
 function chartColor(showcase: boolean) {
   return showcase ? '#5f6f74' : '#176b81';
 }
-const dateTick = (time: number) => shortDate.format(time);
 const percentTick = (value: number) => `${value}%`;
 
 // Error rates are usually low, so a 0–50% axis is easier to read; switch to 0–100% only when needed.
@@ -27,52 +24,59 @@ function errorRateAxis(rates: (number | null | undefined)[]) {
   return { domain: [0, top] as [number, number], ticks: top === 50 ? [0, 10, 20, 30, 40, 50] : [0, 25, 50, 75, 100] };
 }
 
-type ChartSession = SessionSummary & { time: number; firstInLesson: boolean };
-type DaySummary = { time: number; sent: number; errors: number };
+// The session charts show only the most recent sessions.
+const CHART_SESSIONS = 50;
 
-function summarizeDays(points: LetterPoint[]) {
-  const days = new Map<number, DaySummary>();
-  for (const point of points) {
-    const time = new Date(point.createdAt).setHours(0, 0, 0, 0);
-    const day = days.get(time) ?? { time, sent: 0, errors: 0 };
-    day.sent += point.sent;
-    day.errors += point.errors;
-    days.set(time, day);
-  }
-
-  return [...days.values()].map((day) => ({ ...day, rate: 100 * day.errors / day.sent }));
+function lastSessions<T>(items: T[]) {
+  return items.slice(-CHART_SESSIONS).map((item, index) => ({ ...item, number: index + 1 }));
 }
+
+type ChartSession = SessionSummary & { number: number; firstInLesson: boolean };
 
 function AccuracyTooltip({ active, payload, showcase }: Pick<TooltipContentProps<number, string>, 'active' | 'payload'> & { showcase: boolean }) {
   const session = payload?.[0]?.payload as ChartSession | undefined;
   if (!active || !session) return null;
   return (
     <div className="cw-chart-tooltip">
-      <strong>{(showcase ? dateOnly : fullDate).format(new Date(session.createdAt))}</strong>
-      <div>Lesson {session.lesson} · {session.accuracy}% accuracy</div>
+      {showcase ? (
+        <strong>Lesson {session.lesson} · {session.accuracy}% accuracy</strong>
+      ) : (
+        <>
+          <strong>{fullDate.format(new Date(session.createdAt))}</strong>
+          <div>Lesson {session.lesson} · {session.accuracy}% accuracy</div>
+        </>
+      )}
       {session.firstInLesson && <div>First session of lesson {session.lesson}</div>}
       <div>{session.charWpm} WPM character speed · {session.effWpm} WPM effective</div>
     </div>
   );
 }
 
-function HistoryTooltip({ active, payload }: Pick<TooltipContentProps<number, string>, 'active' | 'payload'>) {
-  const day = payload?.[0]?.payload as DaySummary | undefined;
-  if (!active || !day) return null;
+function HistoryTooltip({ active, payload, showcase }: Pick<TooltipContentProps<number, string>, 'active' | 'payload'> & { showcase: boolean }) {
+  const session = payload?.[0]?.payload as LetterPoint | undefined;
+  if (!active || !session) return null;
+  const errorRate = percent.format(session.errors / session.sent);
   return (
     <div className="cw-chart-tooltip">
-      <strong>{shortDate.format(day.time)}</strong>
-      <div>{percent.format(day.errors / day.sent)} errors</div>
-      <div>{day.errors} missed out of {day.sent} sent</div>
+      {showcase ? (
+        <strong>{errorRate} errors</strong>
+      ) : (
+        <>
+          <strong>{fullDate.format(new Date(session.createdAt))}</strong>
+          <div>{errorRate} errors</div>
+        </>
+      )}
+      <div>{session.errors} missed out of {session.sent} sent</div>
     </div>
   );
 }
 
-function LetterHistory({ load, char, latestSessionId, color }: {
+function LetterHistory({ load, char, latestSessionId, color, showcase }: {
   load: (char: string) => Promise<{ char: string; points: LetterPoint[] }>;
   char: string;
   latestSessionId: number | null;
   color: string;
+  showcase: boolean;
 }) {
   const [history, setHistory] = useState<{ char: string; points: LetterPoint[] } | null>(null);
   const [error, setError] = useState<{ char: string; message: string } | null>(null);
@@ -96,17 +100,18 @@ function LetterHistory({ load, char, latestSessionId, color }: {
 
   if (error?.char === char) return <p role="alert">{error.message}</p>;
   if (history?.char !== char) return <p>Loading letter history…</p>;
-  if (!history.points.length) return <p>No practice for {char} yet.</p>;
-  const days = summarizeDays(history.points);
+  const sessions = lastSessions(history.points.filter(({ sent }) => sent > 0))
+    .map((point) => ({ ...point, rate: 100 * point.errors / point.sent }));
+  if (!sessions.length) return <p>No practice for {char} yet.</p>;
 
   return (
-    <div className="cw-chart" role="group" aria-label={`Error rate by day for ${char}`}>
+    <div className="cw-chart" role="group" aria-label={`Error rate by session for ${char}`}>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={days}>
+        <LineChart data={sessions}>
           <CartesianGrid strokeDasharray="4 4" vertical={false} />
-          <XAxis dataKey="time" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={dateTick} />
-          <YAxis {...errorRateAxis(days.map(({ rate }) => rate))} tickFormatter={percentTick} />
-          <Tooltip content={HistoryTooltip} />
+          <XAxis dataKey="number" type="number" domain={['dataMin', 'dataMax']} tick={false} tickLine={false} />
+          <YAxis {...errorRateAxis(sessions.map(({ rate }) => rate))} tickFormatter={percentTick} />
+          <Tooltip content={(tooltip) => <HistoryTooltip {...tooltip} showcase={showcase} />} />
           <Line dataKey="rate" stroke={color} strokeWidth={2} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
@@ -157,9 +162,8 @@ export default function CwStats(props: Props) {
   const stats = data && (showcaseMode || data.lesson === lesson) ? data.stats : null;
   if (showcaseMode && !stats) return null;
   const lessonStartIds = new Set(stats?.lessonStarts.map(({ sessionId }) => sessionId));
-  const chartSessions = stats?.sessions.map((session) => ({
+  const chartSessions = stats && lastSessions(stats.sessions).map((session) => ({
     ...session,
-    time: Date.parse(session.createdAt),
     firstInLesson: lessonStartIds.has(session.id),
   }));
   const letters = stats?.letters ?? [];
@@ -182,18 +186,20 @@ export default function CwStats(props: Props) {
               <>
                 <section aria-labelledby="cw-accuracy-title">
                   <h3 id="cw-accuracy-title">Accuracy over time</h3>
-                  <p>{chartSessions.length} {chartSessions.length === 1 ? 'session' : 'sessions'}</p>
+                  <p>{stats.sessions.length > CHART_SESSIONS
+                    ? `Last ${CHART_SESSIONS} sessions`
+                    : `${chartSessions.length} ${chartSessions.length === 1 ? 'session' : 'sessions'}`}</p>
                   <div className="cw-chart" role="group" aria-label="Session accuracy">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={chartSessions} margin={{ top: 24, right: 42, bottom: 5, left: 5 }}>
                         <CartesianGrid strokeDasharray="4 4" vertical={false} />
-                        <XAxis dataKey="time" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={dateTick} />
+                        <XAxis dataKey="number" type="number" domain={['dataMin', 'dataMax']} tick={false} tickLine={false} />
                         <YAxis domain={[0, 100]} tickFormatter={percentTick} />
                         <ReferenceLine y={90} stroke="#167147" strokeDasharray="5 4" label={{ value: '90%', position: 'right' }} />
                         {chartSessions.filter(({ firstInLesson }) => firstInLesson).map((session) => (
                           <ReferenceLine
                             key={session.id}
-                            x={session.time}
+                            x={session.number}
                             stroke="#8d9b9f"
                             label={{ value: `L${session.lesson}`, position: 'top' }}
                           />
@@ -255,7 +261,7 @@ export default function CwStats(props: Props) {
                 <section aria-labelledby="cw-letter-history-title">
                   <h3 id="cw-letter-history-title">{selected ? `Letter history: ${selected}` : 'Letter history'}</h3>
                   {selected
-                    ? <LetterHistory key={selected} load={loadHistory} char={selected} latestSessionId={latestSessionId} color={color} />
+                    ? <LetterHistory key={selected} load={loadHistory} char={selected} latestSessionId={latestSessionId} color={color} showcase={showcaseMode} />
                     : <p>Select a letter in the table to see its history.</p>}
                 </section>
               </>
