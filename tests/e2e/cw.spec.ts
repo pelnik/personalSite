@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 
 declare global {
@@ -13,6 +13,18 @@ async function usePracticeText(page: Page, text: string) {
     const practice = await response.json();
     await route.fulfill({ response, json: { ...practice, text } });
   });
+}
+
+async function hoverChartDot(chart: Locator, dot: Locator) {
+  await dot.scrollIntoViewIfNeeded();
+  const point = await dot.boundingBox();
+  const plot = await chart.locator('.recharts-cartesian-grid').boundingBox();
+  if (!point || !plot) throw new Error('Expected a visible chart dot and plot');
+
+  // A dot can sit on a plot edge, where rounding can put the pointer outside.
+  const x = Math.max(plot.x + 2, Math.min(point.x + point.width / 2, plot.x + plot.width - 2));
+  const y = Math.max(plot.y + 2, Math.min(point.y + point.height / 2, plot.y + plot.height - 2));
+  await chart.page().mouse.move(x, y);
 }
 
 test('logged-out CW practice shows results without stats', async ({ page }) => {
@@ -144,8 +156,13 @@ test('a complete signed-in practice appears in stats and letter history', async 
   const accuracyChart = stats.getByRole('group', { name: 'Session accuracy' });
   await expect(accuracyChart.locator('.recharts-line-dot')).toHaveCount(1);
   await expect(accuracyChart.getByText('L1', { exact: true })).toBeVisible();
+  const year = String(new Date().getFullYear());
+  await hoverChartDot(accuracyChart, accuracyChart.locator('.recharts-line-dot'));
+  await expect(accuracyChart.locator('.cw-chart-tooltip strong')).toContainText(year);
   await stats.getByRole('button', { name: 'K', exact: true }).click();
-  await expect(stats.getByRole('group', { name: 'Error rate by day for K' })).toBeVisible();
+  const historyChart = stats.getByRole('group', { name: 'Error rate by session for K' });
+  await hoverChartDot(historyChart, historyChart.locator('.recharts-line-dot'));
+  await expect(historyChart.locator('.cw-chart-tooltip strong')).toContainText(year);
   await page.getByRole('combobox', { name: /^Lesson/ }).selectOption('2');
   await expect(stats.getByRole('button', { name: 'U', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Log out' }).click();
@@ -162,7 +179,7 @@ test('public showcase stays on Matt’s lesson while guests change their own', a
   const letters = showcase.getByRole('heading', { name: "Letters in Matt's current lesson (Lesson 2)" });
   await expect(letters).toBeVisible();
   await showcase.getByRole('button', { name: 'K', exact: true }).click();
-  await expect(showcase.getByRole('group', { name: 'Error rate by day for K' })).toBeVisible();
+  await expect(showcase.getByRole('group', { name: 'Error rate by session for K' })).toBeVisible();
   await page.getByRole('combobox', { name: /^Lesson/ }).selectOption('3');
   await expect(letters).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your stats' })).toHaveCount(0);
@@ -191,21 +208,81 @@ test('error-rate axes switch between 50% and 100%', async ({ page }) => {
   const ticks = (name: string) => page.getByRole('group', { name })
     .locator('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value');
   const letterTicks = ticks('Error rate by letter');
-  const dayTicks = ticks('Error rate by day for K');
+  const sessionTicks = ticks('Error rate by session for K');
 
   await page.goto('/cw');
   const lowTicks = ['0%', '10%', '20%', '30%', '40%', '50%'];
   await expect(letterTicks).toHaveText(lowTicks);
   await page.getByRole('button', { name: 'K', exact: true }).click();
-  await expect(dayTicks).toHaveText(lowTicks);
+  await expect(sessionTicks).toHaveText(lowTicks);
 
   errors = 6;
   await page.reload();
   const highTicks = ['0%', '25%', '50%', '75%', '100%'];
   await expect(letterTicks).toHaveText(highTicks);
   await page.getByRole('button', { name: 'K', exact: true }).click();
-  await expect(dayTicks).toHaveText(highTicks);
+  await expect(sessionTicks).toHaveText(highTicks);
   await expect(ticks('Session accuracy')).toHaveText(highTicks);
+});
+
+test('session charts show the last 50 sessions without dates', async ({ page }) => {
+  const sessions = Array.from({ length: 60 }, (_, index) => {
+    const id = index + 1;
+    return {
+      id,
+      createdAt: new Date(Date.UTC(2026, 0, id, 12)).toISOString(),
+      lesson: id < 55 ? 1 : 2,
+      accuracy: 40 + id,
+      charWpm: 20,
+      effWpm: 15,
+    };
+  });
+  await page.route('**/api/cw/showcase', (route) => route.fulfill({
+    json: {
+      showcase: {
+        lesson: 2,
+        sessions,
+        lessonStarts: [{ lesson: 1, sessionId: 1 }, { lesson: 2, sessionId: 55 }],
+        letters: [{ char: 'K', attempts: 600, errors: 51, errorRate: 0.085, multiplier: 1, share: 1, baselineShare: 1 }],
+      },
+    },
+  }));
+  await page.route('**/api/cw/showcase/letter?*', (route) => route.fulfill({
+    json: {
+      char: 'K',
+      points: sessions.map(({ id, createdAt }) => ({ createdAt, sent: 10, errors: id === 60 ? 2 : 1 })),
+    },
+  }));
+
+  await page.goto('/cw');
+  const showcase = page.getByRole('region', { name: "Matt's practice" });
+  const accuracy = showcase.getByRole('group', { name: 'Session accuracy' });
+  const accuracyDots = accuracy.locator('.recharts-line-dot');
+  const xTicks = '.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value';
+  await expect(showcase.getByText('Last 50 sessions', { exact: true })).toBeVisible();
+  await expect(accuracyDots).toHaveCount(50);
+  await expect(accuracy.locator(xTicks)).toHaveCount(0);
+  await expect(accuracy.getByText('L2', { exact: true })).toBeVisible();
+  await expect(accuracy.getByText('L1', { exact: true })).toHaveCount(0);
+
+  const rightmost = await accuracyDots.evaluateAll((dots) => {
+    const coordinates = dots.map((dot) => Number(dot.getAttribute('cx')));
+    return coordinates.indexOf(Math.max(...coordinates));
+  });
+  await hoverChartDot(accuracy, accuracyDots.nth(rightmost));
+  const accuracyTooltip = accuracy.locator('.cw-chart-tooltip');
+  await expect(accuracyTooltip.locator('strong')).toHaveText('Lesson 2 · 100% accuracy');
+  await expect(accuracyTooltip).not.toContainText('2026');
+
+  await showcase.getByRole('button', { name: 'K', exact: true }).click();
+  const history = showcase.getByRole('group', { name: 'Error rate by session for K' });
+  const historyDots = history.locator('.recharts-line-dot');
+  await expect(historyDots).toHaveCount(50);
+  await expect(history.locator(xTicks)).toHaveCount(0);
+  await hoverChartDot(history, historyDots.last());
+  const historyTooltip = history.locator('.cw-chart-tooltip');
+  await expect(historyTooltip.locator('strong')).toHaveText('20% errors');
+  await expect(historyTooltip).not.toContainText('2026');
 });
 
 test('CW mode follows the URL and shares the settings bar', async ({ page }) => {
