@@ -30,7 +30,7 @@ export default function TestMode({
   const [loading, setLoading] = useState(false);
   const mounted = useRef(false);
   const player = usePlayer();
-  const { elapsed, duration } = player.progress;
+  const { elapsed, duration, waiting } = player.progress;
   const playing = player.status === 'playing' || player.status === 'loading';
   const showCheck = Boolean(text && player.status === 'done' && !result);
   const canCheck = showCheck && !loading;
@@ -59,7 +59,7 @@ export default function TestMode({
       const practice = await cwApi.getPractice(token, settings);
       if (!mounted.current) return;
       setText(practice.text);
-      await player.start(practice.text, settings);
+      await player.start(practice.text, settings, settings.startDelay);
     } catch (cause) {
       if (!mounted.current) return;
       setText('');
@@ -122,12 +122,14 @@ export default function TestMode({
         {canAdvance && <button type="button" onClick={advance}>Next lesson</button>}
       </div>
       {token && !text && <p>Practice adapts to the letters you miss</p>}
-      {player.status === 'playing' && duration > 0 && (
+      {player.status === 'playing' && (waiting > 0 ? (
+        <p>Starting in {Math.ceil(waiting)}…</p>
+      ) : duration > 0 && (
         <p>
           Elapsed: {formatTime(elapsed)} of {formatTime(Math.round(duration))}{' '}
           ({Math.floor(100 * elapsed / duration)}%)
         </p>
-      )}
+      ))}
       {text && (
         <>
           <label className="cw-copy-label">

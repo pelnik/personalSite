@@ -23,8 +23,10 @@ test('logged-out CW practice shows results without stats', async ({ page }) => {
   await expect(page.getByLabel('Effective speed')).toHaveValue('15');
   await expect(page.getByLabel('Tone')).toHaveValue('700');
   await expect(page.getByLabel('Duration')).toHaveValue('1');
+  await expect(page.getByLabel('Start delay')).toHaveValue('2');
   await expect(page.getByLabel('Group length')).toHaveValue('5');
   await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
+  await page.getByLabel('Start delay').selectOption('0');
   await usePracticeText(page, 'KM');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByLabel('Type what you hear')).toBeFocused();
@@ -54,7 +56,12 @@ test('logged-in CW settings persist and Stop discards the practice', async ({ pa
     page.waitForResponse((r) => r.url().endsWith('/api/cw/settings') && r.request().method() === 'PUT' && r.ok()),
     page.getByLabel('Tone').selectOption('650'),
   ]);
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/cw/settings') && r.request().method() === 'PUT' && r.ok()),
+    page.getByLabel('Start delay').selectOption('0'),
+  ]);
   await page.reload();
+  await expect(page.getByLabel('Start delay')).toHaveValue('0');
   await expect(page.getByLabel('Tone')).toHaveValue('650');
   await page.getByRole('combobox', { name: /^Character speed/ }).selectOption('5');
   // Leave a word gap after the first K so Stop has time to land during playback.
@@ -90,6 +97,7 @@ async function discardPractice(page: Page) {
 
 test('Stop discards a finished but unchecked practice', async ({ page }) => {
   await page.goto('/cw');
+  await page.getByLabel('Start delay').selectOption('0');
   await usePracticeText(page, 'K');
   await page.getByRole('button', { name: 'Start' }).click();
   const copy = page.getByLabel('Type what you hear');
@@ -103,8 +111,34 @@ test('Stop discards a finished but unchecked practice', async ({ page }) => {
   await expect(check).toBeEnabled();
 });
 
+test('start delay counts down before playback', async ({ page }) => {
+  await page.goto('/cw');
+  await usePracticeText(page, 'K');
+  await page.getByRole('button', { name: 'Start' }).click();
+
+  await expect(page.getByText(/^Starting in [12]…$/)).toBeVisible();
+  await expect(page.getByLabel('Start delay')).toBeDisabled();
+  await expect(page.getByText(/^Elapsed: 0:00 of/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check', exact: true })).toBeEnabled();
+});
+
+test('Stop during the start delay discards the practice', async ({ page }) => {
+  await page.goto('/cw');
+  await usePracticeText(page, 'K');
+  await page.getByRole('button', { name: 'Start' }).click();
+
+  const countdown = page.getByText(/^Starting in/);
+  await expect(countdown).toBeVisible();
+  await discardPractice(page);
+  await expect(countdown).toHaveCount(0);
+  await page.waitForTimeout(3000);
+  await expect(page.getByText(/^Elapsed:/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check', exact: true })).toHaveCount(0);
+});
+
 test('keyboard checks a complete passing practice and advances to the next lesson', async ({ page }) => {
   await page.goto('/cw');
+  await page.getByLabel('Start delay').selectOption('0');
   await usePracticeText(page, 'KM');
   await page.getByRole('button', { name: 'Start' }).click();
   const copy = page.getByLabel('Type what you hear');
@@ -134,6 +168,7 @@ test('a complete signed-in practice appears in stats and letter history', async 
 
   await page.getByRole('combobox', { name: /^Character speed/ }).selectOption('20');
   await page.getByRole('combobox', { name: /^Effective speed/ }).selectOption('15');
+  await page.getByLabel('Start delay').selectOption('0');
   await usePracticeText(page, 'KM');
   await page.getByRole('button', { name: 'Start' }).click();
   await page.getByLabel('Type what you hear').fill('KM');
@@ -219,6 +254,7 @@ test('CW mode follows the URL and shares the settings bar', async ({ page }) => 
   await expect(page).toHaveURL('/cw?mode=feedback');
   await expect(feedbackMode).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Duration')).toHaveCount(0);
+  await expect(page.getByLabel('Start delay')).toHaveCount(0);
   await expect(page.getByText(/^Each group plays, then waits/)).toBeVisible();
   await page.reload();
   await expect(feedbackMode).toHaveAttribute('aria-pressed', 'true');

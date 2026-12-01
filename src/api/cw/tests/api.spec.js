@@ -11,11 +11,19 @@ const resultBody = { lesson: 1, charWpm: 20, effWpm: 15, toneHz: 700, groupLengt
 test('settings defaults, account persistence and validation', async () => {
   const out = await api().get(`${path}/settings`);
   expect(out.body.settings.lesson).toBe(1);
+  expect(out.body.settings.startDelay).toBe(2);
   expect(out.body.options.lessons).toHaveLength(40);
+  expect(out.body.options.startDelay).toEqual([0, 1, 2, 3, 5, 10]);
   expect((await api().put(`${path}/settings`).send({ toneHz: 650 })).body.name).toBe('MissingUserError');
   expect((await api().get(`${path}/settings`).set(auth(token))).body.settings.toneHz).toBe(700);
   expect((await api().put(`${path}/settings`).set(auth(token)).send({ toneHz: 650 })).body.settings.toneHz).toBe(650);
   expect((await api().get(`${path}/settings`).set(auth(token))).body.settings.toneHz).toBe(650);
+  const savedDelay = await api().put(`${path}/settings`).set(auth(token)).send({ startDelay: 5 });
+  expect(savedDelay.body.settings.startDelay).toBe(5);
+  expect((await api().get(`${path}/settings`).set(auth(token))).body.settings.startDelay).toBe(5);
+  const badDelay = await api().put(`${path}/settings`).set(auth(token)).send({ startDelay: 4 });
+  expect(badDelay.status).toBe(400);
+  expect(badDelay.body.name).toBe('InvalidCwSettingsError');
   const bad = await api().put(`${path}/settings`).set(auth(token)).send({ toneHz: 651 });
   expect(bad.status).toBe(400);
   const unknown = await api().put(`${path}/settings`).set(auth(token)).send({ constructor: 1 });

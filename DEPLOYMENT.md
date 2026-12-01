@@ -61,6 +61,14 @@ Before merging the shared auth API (Part 1 of #57), create the `auth` database o
 
 Before merging Part 1 of #81, create the `cw` database on the production Postgres host and add `CW_DATABASE_URL` to `.env`. The new pool participates in `/api/health`. After Part 1 deploys, run `npm run seed:cw` to create its tables. This seed is safe to rerun and never drops history.
 
+Before merging Part 4 of #99, add the Start delay column to the production CW database. Existing profiles receive the 2-second default.
+
+```bash
+psql "$CW_DATABASE_URL" -c 'ALTER TABLE cw_profiles ADD COLUMN IF NOT EXISTS start_delay SMALLINT NOT NULL DEFAULT 2'
+```
+
+For local development, run `npm run seed:cw` once to add the column. Test and e2e databases get it during setup.
+
 Do not rerun `seed:auth` or `seed:all` after real accounts exist. `seed:auth` drops every account and resets their ids; a still-valid token could then authenticate as a different account with the same id. If rebuilding auth is ever necessary, plan the account reset and rotate `JWT_SECRET` to invalidate those tokens.
 
 Run these once on the server, as `ubuntu`, with nvm loaded (`source ~/.nvm/nvm.sh`).

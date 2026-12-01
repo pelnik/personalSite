@@ -11,6 +11,7 @@ async function createCwTables() {
     group_length SMALLINT NOT NULL DEFAULT 5,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`);
+  await client.query('ALTER TABLE cw_profiles ADD COLUMN IF NOT EXISTS start_delay SMALLINT NOT NULL DEFAULT 2');
   await client.query(`CREATE TABLE IF NOT EXISTS cw_sessions (
     id SERIAL PRIMARY KEY,
     profile_id INTEGER NOT NULL REFERENCES cw_profiles(id) ON DELETE CASCADE,

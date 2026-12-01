@@ -92,7 +92,7 @@ export default function CwTrainer() {
               settings={settings}
               options={options}
               disabled={busy}
-              hidden={mode === 'feedback' ? ['minutes'] : []}
+              hidden={mode === 'feedback' ? ['minutes', 'startDelay'] : []}
               onChange={changeSettings}
             />
             {mode === 'feedback' ? (
