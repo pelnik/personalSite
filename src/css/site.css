@@ -293,12 +293,29 @@
   border: solid 1px black;
 }
 
-.site-full-window .stats-list {
+.site-full-window .stats-list,
+.site-full-window .stats-links {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding-left: 1.25em;
+}
+
+.site-full-window .stats-list {
   font-size: 1.1em;
+}
+
+.site-full-window .stats-links-title {
+  font-size: 1.2em;
+  margin: 0;
+}
+
+.site-full-window .stats-links a {
+  display: inline-block;
+}
+
+.site-full-window .stats-link {
+  text-decoration: underline;
 }
 
 .site-full-window .all-button-special {

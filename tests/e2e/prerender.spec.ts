@@ -46,6 +46,7 @@ test.describe('prerendered pages', () => {
     expect(html).toContain('<link rel="canonical" href="https://pelnik.dev/about/stats" />');
     expect(metaDescription(html)).toBeTruthy();
     expect(html).toMatch(/<ul class="stats-list"><li>[^<]+<\/li>/);
+    expect(html).toContain('class="stats-link"');
   });
 
   test('each prerendered page has its own description', async ({ request }) => {

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { STATS_LINKS } from '../../src/components/Utilities/stats_links';
 
 // The files crawlers look for, and the structured data on /about.
 test.describe('crawler files', () => {
@@ -37,7 +38,7 @@ test.describe('crawler files', () => {
     }
   });
 
-  test('llms.txt is served as text with a title and a summary', async ({ request }) => {
+  test('llms.txt is served as text with a title, summary and Stats profiles', async ({ request }) => {
     const response = await request.get('/llms.txt');
 
     expect(response.status()).toBe(200);
@@ -45,6 +46,8 @@ test.describe('crawler files', () => {
     const text = await response.text();
     expect(text).toMatch(/^# Matthew Pelnik$/m);
     expect(text).toMatch(/^> \S/m);
+    const profiles = text.split(/^## Profiles$/m)[1]?.split(/^## /m)[0].trim();
+    expect(profiles).toBe(STATS_LINKS.map(({ label, href }) => `- [${label}](${href})`).join('\n'));
   });
 
   test('/about has Person structured data linking to the same profiles', async ({ page }) => {
@@ -56,9 +59,11 @@ test.describe('crawler files', () => {
     expect(person['@type']).toBe('Person');
     expect(person.name).toBe('Matthew Pelnik');
 
-    const links = await page
-      .locator('a.about-link')
+    await page.goto('/about/stats');
+    const aboutLinks = await page.locator('a.about-link')
       .evaluateAll((anchors) => anchors.map((a) => a.getAttribute('href')));
-    expect(person.sameAs).toEqual(links);
+    const statsLinks = await page.locator('a.stats-link')
+      .evaluateAll((anchors) => anchors.map((a) => a.getAttribute('href')));
+    expect(person.sameAs).toEqual([...new Set([...aboutLinks, ...statsLinks])]);
   });
 });

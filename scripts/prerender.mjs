@@ -32,7 +32,8 @@ const ROUTES = [
   },
   {
     route: '/about/stats',
-    description: 'Education and achievements of Matthew Pelnik, Data Analyst.',
+    description:
+      'Education, achievements and online profiles of Matthew Pelnik, Data Analyst.',
   },
 ];
 
