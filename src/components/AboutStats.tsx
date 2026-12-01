@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { STATS_LINKS, archiveUrl } from './Utilities/stats_links';
 
 // Also listed in public/llms.txt: update both.
 const STATS: string[] = [
@@ -54,6 +55,30 @@ function AboutStats() {
           {STATS.map((stat, idx) => {
             return <li key={idx}>{stat}</li>;
           })}
+        </ul>
+        <h3 id="stats-links-title" className="stats-links-title">Links</h3>
+        <ul className="stats-links" aria-labelledby="stats-links-title">
+          {STATS_LINKS.map((link) => (
+            <li key={link.href}>
+              <a
+                className="stats-link"
+                target="_blank"
+                rel="noreferrer"
+                href={link.href}
+              >
+                {link.label}
+              </a>{' '}
+              <a
+                className="archive-link"
+                target="_blank"
+                rel="noreferrer"
+                href={archiveUrl(link.href)}
+                title={`Archived copy of ${link.label} on archive.org`}
+              >
+                archived
+              </a>
+            </li>
+          ))}
         </ul>
       </div>
     </div>

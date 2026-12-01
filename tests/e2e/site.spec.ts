@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { STATS_LINKS } from '../../src/components/Utilities/stats_links';
 
 const PROJECT_LINKS = [
   '/cw',
@@ -66,7 +67,24 @@ test.describe('main site', () => {
     await page.getByRole('link', { name: 'Stats' }).click();
     await expect(page).toHaveURL('/about/stats');
     await expect(page).toHaveTitle(/^Stats - Matthew Pelnik/);
-    await expect(page.getByRole('dialog', { name: 'Stats' })).toBeVisible();
+    const overlay = page.getByRole('dialog', { name: 'Stats' });
+    await expect(overlay).toBeVisible();
+    await expect(overlay.getByRole('heading', { name: 'Links' })).toBeVisible();
+
+    const items = overlay.getByRole('list', { name: 'Links' }).getByRole('listitem');
+    await expect(items).toHaveCount(STATS_LINKS.length);
+    for (const [index, { label, href }] of STATS_LINKS.entries()) {
+      const item = items.nth(index);
+      const profile = item.locator('a.stats-link');
+      await expect(profile).toHaveText(label);
+      await expect(profile).toHaveAttribute('href', href);
+      await expect(profile).toHaveAttribute('target', '_blank');
+
+      const archive = item.locator('a.archive-link');
+      await expect(archive).toHaveText('archived');
+      await expect(archive).toHaveAttribute('href', `https://web.archive.org/web/${href}`);
+      await expect(archive).toHaveAttribute('target', '_blank');
+    }
 
     await page.getByRole('link', { name: 'Close stats' }).click();
     await expect(page).toHaveURL('/about');
