@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 
 declare global {
@@ -13,6 +13,18 @@ async function usePracticeText(page: Page, text: string) {
     const practice = await response.json();
     await route.fulfill({ response, json: { ...practice, text } });
   });
+}
+
+async function hoverChartDot(chart: Locator, dot: Locator) {
+  await dot.scrollIntoViewIfNeeded();
+  const point = await dot.boundingBox();
+  const plot = await chart.locator('.recharts-cartesian-grid').boundingBox();
+  if (!point || !plot) throw new Error('Expected a visible chart dot and plot');
+
+  // A dot can sit on a plot edge, where rounding can put the pointer outside.
+  const x = Math.max(plot.x + 2, Math.min(point.x + point.width / 2, plot.x + plot.width - 2));
+  const y = Math.max(plot.y + 2, Math.min(point.y + point.height / 2, plot.y + plot.height - 2));
+  await chart.page().mouse.move(x, y);
 }
 
 test('logged-out CW practice shows results without stats', async ({ page }) => {
@@ -145,11 +157,11 @@ test('a complete signed-in practice appears in stats and letter history', async 
   await expect(accuracyChart.locator('.recharts-line-dot')).toHaveCount(1);
   await expect(accuracyChart.getByText('L1', { exact: true })).toBeVisible();
   const year = String(new Date().getFullYear());
-  await accuracyChart.locator('.recharts-line-dot').hover();
+  await hoverChartDot(accuracyChart, accuracyChart.locator('.recharts-line-dot'));
   await expect(accuracyChart.locator('.cw-chart-tooltip strong')).toContainText(year);
   await stats.getByRole('button', { name: 'K', exact: true }).click();
   const historyChart = stats.getByRole('group', { name: 'Error rate by session for K' });
-  await historyChart.locator('.recharts-line-dot').hover();
+  await hoverChartDot(historyChart, historyChart.locator('.recharts-line-dot'));
   await expect(historyChart.locator('.cw-chart-tooltip strong')).toContainText(year);
   await page.getByRole('combobox', { name: /^Lesson/ }).selectOption('2');
   await expect(stats.getByRole('button', { name: 'U', exact: true })).toBeVisible();
@@ -257,7 +269,7 @@ test('session charts show the last 50 sessions without dates', async ({ page }) 
     const coordinates = dots.map((dot) => Number(dot.getAttribute('cx')));
     return coordinates.indexOf(Math.max(...coordinates));
   });
-  await accuracyDots.nth(rightmost).hover();
+  await hoverChartDot(accuracy, accuracyDots.nth(rightmost));
   const accuracyTooltip = accuracy.locator('.cw-chart-tooltip');
   await expect(accuracyTooltip.locator('strong')).toHaveText('Lesson 2 · 100% accuracy');
   await expect(accuracyTooltip).not.toContainText('2026');
@@ -267,7 +279,7 @@ test('session charts show the last 50 sessions without dates', async ({ page }) 
   const historyDots = history.locator('.recharts-line-dot');
   await expect(historyDots).toHaveCount(50);
   await expect(history.locator(xTicks)).toHaveCount(0);
-  await historyDots.last().hover();
+  await hoverChartDot(history, historyDots.last());
   const historyTooltip = history.locator('.cw-chart-tooltip');
   await expect(historyTooltip.locator('strong')).toHaveText('20% errors');
   await expect(historyTooltip).not.toContainText('2026');
