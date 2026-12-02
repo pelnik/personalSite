@@ -7,9 +7,10 @@ export function usePlayer() {
   const [status, setStatus] = useState<PlayerStatus>('idle');
   const [completed, setCompleted] = useState(false);
   const [playedChars, setPlayedChars] = useState(0);
-  const [progress, setProgress] = useState({ elapsed: 0, duration: 0 });
+  const [progress, setProgress] = useState({ elapsed: 0, duration: 0, waiting: 0 });
   const player = useRef<Jscw | null>(null);
   const generation = useRef(0);
+  const delay = useRef(0);
   const prepare = useCallback(() => {
     const Constructor = window.jscw;
     if (!Constructor) throw new Error('Audio player is not ready');
@@ -20,18 +21,20 @@ export function usePlayer() {
     // Resume during the click gesture for browsers with strict audio rules.
     void player.current.audioCtx?.resume();
   }, []);
-  const start = useCallback(async (text: string, settings: Settings) => {
+  const start = useCallback(async (text: string, settings: Settings, startDelay = 0) => {
     const current = ++generation.current;
     setStatus('loading');
     setPlayedChars(0);
     setCompleted(false);
-    setProgress({ elapsed: 0, duration: 0 });
+    setProgress({ elapsed: 0, duration: 0, waiting: 0 });
     const Constructor = await loadJscw();
     if (current !== generation.current) return;
     player.current ??= new Constructor();
     player.current.setWpm(settings.charWpm);
     player.current.setEff(settings.effWpm === settings.charWpm ? 0 : settings.effWpm);
     player.current.setFreq(settings.toneHz);
+    player.current.setStartDelay(startDelay);
+    delay.current = startDelay;
     player.current.onCharacterPlay = ({ n }) => { if (current === generation.current) setPlayedChars(n + 1); };
     player.current.onFinished = () => {
       if (current !== generation.current) return;
@@ -39,9 +42,9 @@ export function usePlayer() {
       setStatus('done');
     };
     player.current.play(text);
-    const duration = player.current.getLength();
+    const duration = player.current.getLength() - delay.current;
     if (Number.isFinite(duration) && duration > 0) {
-      setProgress({ elapsed: 0, duration });
+      setProgress({ elapsed: 0, duration, waiting: delay.current });
     }
     setStatus('playing');
   }, []);
@@ -51,7 +54,7 @@ export function usePlayer() {
     setStatus('idle');
     setCompleted(false);
     setPlayedChars(0);
-    setProgress({ elapsed: 0, duration: 0 });
+    setProgress({ elapsed: 0, duration: 0, waiting: 0 });
   }, []);
   useEffect(() => {
     if (status !== 'playing') return;
@@ -59,10 +62,14 @@ export function usePlayer() {
     if (!playback) return;
 
     const timer = window.setInterval(() => {
-      const duration = playback.getLength();
-      const elapsed = playback.getTime();
-      if (Number.isFinite(duration) && duration > 0 && Number.isFinite(elapsed)) {
-        setProgress({ elapsed: Math.min(elapsed, duration), duration });
+      const duration = playback.getLength() - delay.current;
+      const time = playback.getTime();
+      if (Number.isFinite(duration) && duration > 0 && Number.isFinite(time)) {
+        setProgress({
+          elapsed: Math.max(0, Math.min(time - delay.current, duration)),
+          duration,
+          waiting: Math.max(0, delay.current - time),
+        });
       }
     }, 250);
 

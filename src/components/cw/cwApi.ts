@@ -1,5 +1,5 @@
-export type Settings = { lesson: number; charWpm: number; effWpm: number; toneHz: number; minutes: number; groupLength: number };
-export type Options = { lessons: { lesson: number; newChars: string[]; chars: string[] }[]; charWpm: number[]; effWpm: number[]; toneHz: number[]; minutes: number[]; groupLength: number[] };
+export type Settings = { lesson: number; charWpm: number; effWpm: number; toneHz: number; minutes: number; startDelay: number; groupLength: number };
+export type Options = { lessons: { lesson: number; newChars: string[]; chars: string[] }[]; charWpm: number[]; effWpm: number[]; toneHz: number[]; minutes: number[]; startDelay: number[]; groupLength: number[] };
 export type Operation = { type: 'match' | 'wrong' | 'missing' | 'extra'; sent?: string; typed?: string };
 export type LetterCounts = Record<string, [number, number]>;
 export type Result = { ops: Operation[]; errors: number; sentCount: number; accuracy: number; passed: boolean; letterCounts: LetterCounts };
@@ -12,10 +12,10 @@ async function request<T>(path: string, token: string, init?: RequestInit): Prom
 export const getSettings = (token: string) => request<{ settings: Settings; options: Options }>('/settings', token);
 export const putSettings = (token: string, settings: Partial<Settings>) => request<{ settings: Settings }>('/settings', token, { method: 'PUT', body: JSON.stringify(settings) });
 export const getPractice = (token: string, settings: Settings) => {
-  const query = new URLSearchParams(Object.entries(settings).filter(([key]) => key !== 'toneHz').map(([key, value]) => [key, String(value)]));
+  const query = new URLSearchParams(Object.entries(settings).filter(([key]) => !['toneHz', 'startDelay'].includes(key)).map(([key, value]) => [key, String(value)]));
   return request<{ text: string; chars: string[]; weights: Record<string, number>; baseline: Record<string, number> }>(`/practice?${query}`, token);
 };
-export const postResults = (token: string, values: Omit<Settings, 'minutes'> & { sent: string; typed: string; complete: boolean }) => request<{ result: Result; saved: boolean; session?: { id: number; createdAt: string } }>('/results', token, { method: 'POST', body: JSON.stringify(values) });
+export const postResults = (token: string, values: Omit<Settings, 'minutes' | 'startDelay'> & { sent: string; typed: string; complete: boolean }) => request<{ result: Result; saved: boolean; session?: { id: number; createdAt: string } }>('/results', token, { method: 'POST', body: JSON.stringify(values) });
 
 export type SessionSummary = {
   id: number;

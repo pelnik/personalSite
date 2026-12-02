@@ -8,6 +8,7 @@ export default function SettingsBar({ settings, options, disabled, hidden = [], 
     { key: 'effWpm', label: 'Effective speed', choices: options.effWpm.filter((n) => n <= settings.charWpm).map((n) => ({ value: n, text: `${n} WPM` })) },
     { key: 'toneHz', label: 'Tone', choices: options.toneHz.map((n) => ({ value: n, text: `${n} Hz` })) },
     { key: 'minutes', label: 'Duration', choices: options.minutes.map((n) => ({ value: n, text: `${n} minute${n === 1 ? '' : 's'}` })) },
+    { key: 'startDelay', label: 'Start delay', choices: options.startDelay.map((n) => ({ value: n, text: n === 0 ? 'None' : `${n} second${n === 1 ? '' : 's'}` })) },
     { key: 'groupLength', label: 'Group length', choices: options.groupLength.map((n) => ({ value: n, text: n ? String(n) : 'Random (2–7)' })) },
   ];
   function changeValue(key: keyof Settings, value: number) {

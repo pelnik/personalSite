@@ -149,7 +149,7 @@ cwRouter.post('/results', async (req, res, next) => {
     }
     const names = ['lesson', 'charWpm', 'effWpm', 'toneHz', 'groupLength'];
     if (Object.keys(provided).some((key) => !names.includes(key))) return next(fail('InvalidCwInputError', 'Invalid settings field'));
-    const settings = { ...provided, minutes: DEFAULT_SETTINGS.minutes };
+    const settings = { ...provided, minutes: DEFAULT_SETTINGS.minutes, startDelay: DEFAULT_SETTINGS.startDelay };
     const error = validateSettings(settings);
     if (error) return next(fail('InvalidCwInputError', error));
     if (!validPracticeText(sent, typed, lessonChars(settings.lesson))) {
