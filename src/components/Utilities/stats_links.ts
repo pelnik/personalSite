@@ -17,6 +17,8 @@ export const STATS_LINKS: StatsLink[] = [
   { kind: 'mention', label: 'TCC', href: 'https://www.tulsacc.edu/documents/tcc-board-regents-meeting-minutes-june-18-2026' },
   { kind: 'mention', label: 'Jimmie Dean Scholarship', href: 'https://app.jimmiedeanfoundation.org/apply/recipients_new.php' },
   { kind: 'mention', label: 'Academic Scholar', href: 'https://digitalprairie.ok.gov/digital/api/collection/stgovpub/id/83070/download' },
+  { kind: 'mention', label: 'Graduation', href: 'https://www.yumpu.com/en/document/read/30323222/rrowpoint-broken-arrow-public-schools' },
+  { kind: 'mention', label: 'Latin Test', href: 'https://tulsaworld.com/archive/article_cfb3a089-0f25-5436-81be-8531018ba276.html' },
 ];
 
 export function archiveUrl(href: string): string {
