@@ -29,8 +29,9 @@ const ABOUT_LINKS: AboutLink[] = [
 ];
 
 // Structured data (schema.org JSON-LD) that search engines and AI tools read
-// directly. Keep it in step with the intro below, the stats,
-// Utilities/stats_links.ts, and public/llms.txt.
+// directly. Keep it in step with the intro below, the stats, and src/llms.txt.
+// sameAs lists pages that are about Matt: the About links, and the profiles
+// (not mentions) in Utilities/stats_links.ts.
 const PERSON_SCHEMA = {
   '@context': 'https://schema.org',
   '@type': 'Person',
@@ -53,7 +54,11 @@ const PERSON_SCHEMA = {
     credentialCategory: 'degree',
     name: 'Chemical Engineering degree',
   },
-  sameAs: [...new Set([...ABOUT_LINKS, ...STATS_LINKS].map((link) => link.href))],
+  sameAs: [
+    ...new Set(
+      [...ABOUT_LINKS, ...STATS_LINKS.filter((link) => link.kind === 'profile')].map((link) => link.href)
+    ),
+  ],
 };
 
 // `<` escaped so the JSON can't close the script tag.
