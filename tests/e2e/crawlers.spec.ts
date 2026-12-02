@@ -38,7 +38,7 @@ test.describe('crawler files', () => {
     }
   });
 
-  test('llms.txt is served as text with a title, summary and Stats profiles', async ({ request }) => {
+  test('llms.txt is served as text with a title, summary and the Stats links by kind', async ({ request }) => {
     const response = await request.get('/llms.txt');
 
     expect(response.status()).toBe(200);
@@ -46,11 +46,17 @@ test.describe('crawler files', () => {
     const text = await response.text();
     expect(text).toMatch(/^# Matthew Pelnik$/m);
     expect(text).toMatch(/^> \S/m);
-    const profiles = text.split(/^## Profiles$/m)[1]?.split(/^## /m)[0].trim();
-    expect(profiles).toBe(STATS_LINKS.map(({ label, href }) => `- [${label}](${href})`).join('\n'));
+    expect(text).not.toContain('{{LINKS}}');
+    for (const [heading, kind] of [['Profiles', 'profile'], ['Mentions', 'mention']] as const) {
+      const section = text.split(new RegExp(`^## ${heading}$`, 'm'))[1]?.split(/^## /m)[0].trim();
+      const expected = STATS_LINKS.filter((link) => link.kind === kind)
+        .map(({ label, href }) => `- [${label}](${href})`)
+        .join('\n');
+      expect(section, heading).toBe(expected || undefined);
+    }
   });
 
-  test('/about has Person structured data linking to the same profiles', async ({ page }) => {
+  test('/about has Person structured data linking to the profiles, not mentions', async ({ page }) => {
     await page.goto('/about');
 
     const json = await page.locator('script[type="application/ld+json"]').textContent();
@@ -59,11 +65,12 @@ test.describe('crawler files', () => {
     expect(person['@type']).toBe('Person');
     expect(person.name).toBe('Matthew Pelnik');
 
-    await page.goto('/about/stats');
     const aboutLinks = await page.locator('a.about-link')
       .evaluateAll((anchors) => anchors.map((a) => a.getAttribute('href')));
-    const statsLinks = await page.locator('a.stats-link')
-      .evaluateAll((anchors) => anchors.map((a) => a.getAttribute('href')));
-    expect(person.sameAs).toEqual([...new Set([...aboutLinks, ...statsLinks])]);
+    const profiles = STATS_LINKS.filter((link) => link.kind === 'profile').map((link) => link.href);
+    expect(person.sameAs).toEqual([...new Set([...aboutLinks, ...profiles])]);
+    for (const mention of STATS_LINKS.filter((link) => link.kind === 'mention')) {
+      expect(person.sameAs).not.toContain(mention.href);
+    }
   });
 });

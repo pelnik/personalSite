@@ -16,7 +16,4 @@ Outside of work, he plays tennis and kickball in local leagues.
 - [Stats](https://pelnik.dev/about/stats): education and achievements
 - [Home](https://pelnik.dev/): personal site and past web projects
 
-## Profiles
-
-- [GitHub](https://github.com/pelnik)
-- [LinkedIn](https://www.linkedin.com/in/mpelnik/)
+{{LINKS}}

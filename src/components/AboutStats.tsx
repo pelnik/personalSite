@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { STATS_LINKS, archiveUrl } from './Utilities/stats_links';
 
-// Also listed in public/llms.txt: update both.
+// Also listed in src/llms.txt: update both.
 const STATS: string[] = [
   'College Degree: Chemical Engineering',
   'College GPA: 3.76',
