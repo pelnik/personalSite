@@ -22,7 +22,7 @@ Everything runs from `.github/workflows/ci.yml` on a merge to `main`:
 
 On failure, the deploy stops the app, restores the databases changed by its migrations from the matching backups in reverse module order, then restarts the previous release with its matching build. The restore discards writes made to those databases between the migration and the rollback. If a database restore fails, the deploy leaves the app stopped. See [Restoring a database after a failed migration](#restoring-a-database-after-a-failed-migration).
 
-The server needs `pg_dump`, `pg_restore` and `psql` at least as new as its PostgreSQL version. Run the tools with `--version` as `ubuntu` and install `postgresql-client-18` if needed. Deploys keep the newest five dumps per module in `~/deploy-backups/` and write the current deploy's backup and migration records to `manifest.json` in that directory.
+The server needs `pg_dump`, `pg_restore` and `psql` from PostgreSQL 18 to match the production server. Run the tools with `--version` as `ubuntu` and install `postgresql-client-18` if needed. Deploys keep the newest five dumps per module in `~/deploy-backups/` and write the current deploy's backup and migration records to `manifest.json` in that directory.
 
 **Never run `npm run build` on the server.** It doesn't have the memory, and it doesn't have the dev dependencies either.
 
