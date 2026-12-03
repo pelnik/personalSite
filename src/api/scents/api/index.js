@@ -1,39 +1,9 @@
 const express = require('express');
 const scentsRouter = express.Router();
-const { JWT_SECRET } = process.env;
-const jwt = require('jsonwebtoken');
-const { getUserById } = require('../db');
+const { ensureProfile } = require('../db');
+const { authenticate } = require('../../auth');
 
-//setting `req.user`
-scentsRouter.use(async (req, res, next) => {
-  const prefix = 'Bearer ';
-  const auth = req.header('Authorization');
-
-  if (!auth) {
-    next();
-  } else if (auth.startsWith(prefix)) {
-    const token = auth.slice(prefix.length);
-    try {
-      const { id } = jwt.verify(token, JWT_SECRET);
-      if (id) {
-        req.user = await getUserById(id);
-        next();
-      } else {
-        next({
-          name: 'InvalidTokenError',
-          message: 'Authorization token has no user id',
-        });
-      }
-    } catch ({ name, message }) {
-      next({ name, message });
-    }
-  } else {
-    next({
-      name: 'AuthorizationHeaderError',
-      message: `Authorization token must start with ${prefix}`,
-    });
-  }
-});
+scentsRouter.use(authenticate(ensureProfile));
 
 // GET /api/health
 scentsRouter.get('/health', async (req, res, next) => {

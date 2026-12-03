@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { ISSUER } = require('../../auth/tokens');
 const { api, auth, adminToken, registerUser } = require('./helpers');
 
 async function productIds() {
@@ -255,7 +256,7 @@ describe('scents Authorization header handling', () => {
 
   // #25: this used to hang, because next() was never called.
   it('rejects a valid token that has no user id', async () => {
-    const token = jwt.sign({ username: 'nobody' }, process.env.JWT_SECRET);
+    const token = jwt.sign({ username: 'nobody' }, process.env.JWT_SECRET, { issuer: ISSUER });
 
     const res = await api().get('/api/scents/products').set(auth(token)).timeout(2000);
 

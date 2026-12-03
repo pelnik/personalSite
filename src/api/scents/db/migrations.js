@@ -46,4 +46,22 @@ module.exports = [{
       );
     `);
   },
+}, {
+  id: '002-shared-accounts',
+  async up(db) {
+    await db.query(`
+      DELETE FROM cart_products;
+      DELETE FROM carts;
+      DROP TABLE users CASCADE;
+      CREATE TABLE users(
+        id INTEGER PRIMARY KEY,
+        username VARCHAR(255) UNIQUE NOT NULL,
+        email VARCHAR(255) UNIQUE,
+        name VARCHAR(255) NOT NULL,
+        is_admin BOOLEAN NOT NULL DEFAULT false,
+        is_active BOOLEAN NOT NULL DEFAULT true
+      );
+      ALTER TABLE carts ADD CONSTRAINT carts_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id);
+    `);
+  },
 }];

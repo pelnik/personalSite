@@ -1,67 +1,35 @@
 const client = require('./client');
-const bcrypt = require('bcryptjs');
-
 const { createNewCart } = require('./carts');
 
-async function createUser({ username, password, name, email, is_admin }) {
-  const SALT_COUNT = 10;
-  const hashed_password = await bcrypt.hash(password, SALT_COUNT);
-
-  let admin = false;
-
-  if (is_admin) {
-    admin = true;
-  }
-
+async function createUser({ id, username, name, email, is_admin = false }) {
+  const db = await client.connect();
   try {
-    const {
-      rows: [user],
-    } = await client.query(
-      `
-        INSERT INTO users(username, password, name, email, is_admin)
-        VALUES($1, $2, $3, $4, $5)
-        ON CONFLICT DO NOTHING
-        RETURNING id, username, name, email, is_admin, is_active;
-      `,
-      [username, hashed_password, name, email, admin]
+    await db.query('BEGIN');
+    const { rows: [user] } = await db.query(
+      `INSERT INTO users (id, username, name, email, is_admin) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (id) DO NOTHING
+       RETURNING id, username, name, email, is_admin, is_active`,
+      [id, username, name, email, is_admin],
     );
-
     if (user) {
-      const cart = await createNewCart({ user_id: user.id });
-
-      user.cart = cart;
-    } else {
-      console.log('tried to create duplicate user', username, email);
+      user.cart = await createNewCart({ user_id: user.id }, db);
     }
-
+    await db.query('COMMIT');
     return user;
   } catch (error) {
-    console.error('error creating user');
+    await db.query('ROLLBACK');
     throw error;
+  } finally {
+    db.release();
   }
 }
 
-// Hash of a random string nobody knows. Unknown usernames are checked against
-// it, so they take as long as a wrong password and response time doesn't
-// reveal which usernames exist.
-const UNKNOWN_USER_HASH = '$2b$10$1.0G1B4hNDXJgf83gPZ8X.K/mgIIlV3.4P9NZLhX2mthWwy4A3zaS';
+async function ensureProfile(account) {
+  const existing = await getUserById(account.id);
+  if (existing) return existing;
 
-// Returns the user without its password, or undefined when the username
-// doesn't exist or the password is wrong (the caller can't tell which).
-async function getUser({ username, password }) {
-  const user = await getUserByUsername(username);
-  if (!user) {
-    await bcrypt.compare(password, UNKNOWN_USER_HASH);
-    return;
-  }
-
-  const isValid = await bcrypt.compare(password, user.password);
-  if (!isValid) {
-    return;
-  }
-
-  delete user.password;
-  return user;
+  await createUser({ id: account.id, username: account.username, name: account.username });
+  return getUserById(account.id);
 }
 
 async function getAllUsers() {
@@ -94,25 +62,6 @@ async function getUserById(userId) {
     if (!user) {
       return null;
     }
-
-    return user;
-  } catch (error) {
-    throw error;
-  }
-}
-
-async function getUserByUsername(username) {
-  try {
-    const {
-      rows: [user],
-    } = await client.query(
-      `
-        SELECT *
-        FROM users
-        WHERE username=$1;
-        `,
-      [username]
-    );
 
     return user;
   } catch (error) {
@@ -171,8 +120,7 @@ module.exports = {
   createUser,
   getUserById,
   getAllUsers,
-  getUser,
-  getUserByUsername,
+  ensureProfile,
   getUserByEmail,
   updateUser,
 };
