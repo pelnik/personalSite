@@ -18,9 +18,9 @@ it('replaces legacy users and posts with demo data linked to shared accounts', a
 
     await sharedAccounts.up(db);
 
-    const { rows: profiles } = await db.query('SELECT * FROM users ORDER BY username');
+    const { rows: profiles, fields: profileColumns } = await db.query('SELECT * FROM users ORDER BY username');
     expect(profiles.map(({ username }) => username)).toEqual(['albert', 'glamgal', 'sandra']);
-    expect(profiles[0]).not.toHaveProperty('password');
+    expect(profileColumns.map(({ name }) => name)).toEqual(['id', 'username', 'name', 'location', 'active']);
     const { rows: posts } = await db.query(
       'SELECT title, username FROM posts JOIN users ON "authorId" = users.id ORDER BY posts.id',
     );

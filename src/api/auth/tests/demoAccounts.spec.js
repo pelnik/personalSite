@@ -14,6 +14,7 @@ describe('findOrCreateDemoAccounts', () => {
   });
 
   it('creates a missing account without giving it the fixture password', async () => {
+    // The API test runner uses --runInBand because other projects share this account.
     const { username, password } = SEED_ACCOUNTS.find((account) => account.username === 'glamgal');
     const temporaryUsername = `test-${randomUUID()}`;
     const { rows: [original] } = await client.query(

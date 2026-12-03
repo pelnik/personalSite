@@ -50,6 +50,8 @@ async function dropTables(db) {
   }
 }
 
+// Migration 002-shared-accounts uses this schema. Before changing it for a
+// later seed, preserve the original DDL for 002 so migration replay still works.
 async function createTables(db) {
   try {
     console.log('Starting to build tables...');
