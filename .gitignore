@@ -7,6 +7,8 @@
 # Build outputs
 node_modules/
 /build
+/build.incoming
+/build.previous
 
 # OS files
 .DS_Store
