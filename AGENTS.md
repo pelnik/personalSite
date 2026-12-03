@@ -31,7 +31,7 @@ Where things are (the code is the source of truth for the details):
 docker compose up db -d --no-recreate   # local Postgres, shared by every clone
 # Existing Docker volumes need these once: docker compose exec db createdb -U postgres auth
 # docker compose exec db createdb -U postgres cw
-npm run seed:all          # seed all five databases
+npm run seed:all          # seed all databases (local only; seed scripts refuse to run with NODE_ENV=production)
 npm run dev               # Express on 3000 + Vite dev server on 3001
 npm run build             # compile the frontend to build/ and prerender pages
 npm run typecheck         # tsc --noEmit (Vite doesn't type-check; CI runs this)

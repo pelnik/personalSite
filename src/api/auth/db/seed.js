@@ -1,3 +1,4 @@
+const { refuseInProduction } = require('../../refuseInProduction');
 const { stampMigrations } = require('../../migrations');
 const client = require('./client');
 const { createAuthTables, dropAuthTables } = require('./schema');
@@ -11,10 +12,17 @@ async function rebuildDB() {
 }
 
 if (require.main === module) {
-  rebuildDB().catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  }).finally(() => client.end());
+  (async () => {
+    try {
+      refuseInProduction('seed:auth');
+      await rebuildDB();
+    } catch (error) {
+      console.error(error);
+      process.exitCode = 1;
+    } finally {
+      await client.end();
+    }
+  })();
 }
 
 module.exports = { rebuildDB };

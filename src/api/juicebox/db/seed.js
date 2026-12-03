@@ -1,3 +1,4 @@
+const { refuseInProduction } = require('../../refuseInProduction');
 const { stampMigrations } = require('../../migrations');
 const {
   client,
@@ -220,13 +221,22 @@ async function testDB() {
   } catch (error) {
     console.error('Error testing database!');
     throw error;
-  } finally {
-    client.end();
   }
 }
 
 if (require.main === module) {
-  rebuildDB().then(testDB).catch(console.error);
+  (async () => {
+    try {
+      refuseInProduction('seed:juicebox');
+      await rebuildDB();
+      await testDB();
+    } catch (error) {
+      console.error(error);
+      process.exitCode = 1;
+    } finally {
+      await client.end();
+    }
+  })();
 }
 
 module.exports = { rebuildDB };
