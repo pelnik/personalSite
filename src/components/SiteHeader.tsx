@@ -1,5 +1,5 @@
 import React from 'react';
-import { ButtonSpecial } from '.';
+import { ButtonSpecial, SiteMenu } from '.';
 import { Link } from 'react-router-dom';
 
 function SiteHeader() {
@@ -14,6 +14,7 @@ function SiteHeader() {
         <ButtonSpecial to="/about" className="navbar-button">
           About
         </ButtonSpecial>
+        <SiteMenu />
       </div>
     </div>
   );
