@@ -1,21 +1,17 @@
 import React from 'react';
-import { saveToLocalStorage } from '../utils/localStorage';
+import { useAuth } from '../../../../components/Auth';
 import LogoutIcon from '@mui/icons-material/Logout';
 import Tooltip from '@mui/material/Tooltip';
 
-function NavbarUser({ setToken }) {
+function NavbarUser() {
+  const { logout } = useAuth();
   return (
     <div className="navbar-user" id="navbar-user-container">
-      <button
-        onClick={() => {
-          setToken('');
-          saveToLocalStorage('');
-        }}
-      >
-        <Tooltip title="Log Out">
+      <Tooltip title="Log Out">
+        <button type="button" aria-label="Log Out" onClick={logout}>
           <LogoutIcon className="navbar-icons" />
-        </Tooltip>
-      </button>
+        </button>
+      </Tooltip>
     </div>
   );
 }

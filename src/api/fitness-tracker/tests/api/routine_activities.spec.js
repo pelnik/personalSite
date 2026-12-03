@@ -4,12 +4,12 @@
 require('dotenv').config();
 const request = require('supertest');
 const app = require('../testApp');
+const { createFakeUserWithToken } = require('../helpers');
 
 const {
   addActivityToRoutine,
   createActivity,
   createRoutine,
-  createUser,
   getRoutineActivityById,
 } = require('../../db');
 
@@ -20,15 +20,9 @@ describe('/api/fitness/routine_activities', () => {
   let theUserNeedsToBeLoggedInToDeleteError;
   let routineActivityThatWasCreated;
 
-  const userToCreate = {
-    username: 'Wash',
-    password: 'Flying',
-  };
+  const userToCreate = 'Wash';
 
-  const secondUserToCreate = {
-    username: 'Anara',
-    password: 'Flying',
-  };
+  const secondUserToCreate = 'Anara';
 
   const routineToCreate = {
     creatorId: 0,
@@ -52,14 +46,10 @@ describe('/api/fitness/routine_activities', () => {
   beforeAll(async () => {
     try {
       // creates a user
-      const newUser = await createUser(userToCreate);
+      const { fakeUser: newUser, token: userToken } = await createFakeUserWithToken(userToCreate);
       routineToCreate.creatorId = newUser.id;
 
-      // login as the user to generate a token
-      const loginRes = await request(app)
-        .post('/api/fitness/users/login')
-        .send(userToCreate);
-      token = loginRes.body.token;
+      token = userToken;
 
       // creates an activity
       const newActivity = await createActivity(activityToCreate);
@@ -76,13 +66,7 @@ describe('/api/fitness/routine_activities', () => {
       );
 
       // creating a second user
-      await createUser(secondUserToCreate);
-
-      // login as the second user to generate a token
-      const secondLoginRes = await request(app)
-        .post('/api/fitness/users/login')
-        .send(secondUserToCreate);
-      secondUserToken = secondLoginRes.body.token;
+      ({ token: secondUserToken } = await createFakeUserWithToken(secondUserToCreate));
     } catch (err) {
       console.error(err);
     }

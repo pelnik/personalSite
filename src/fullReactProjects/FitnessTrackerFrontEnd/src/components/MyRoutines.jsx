@@ -7,38 +7,18 @@ import {
   deleteActivityFromRoutine,
 } from '../apiAdapters';
 import { AddActivityToRoutine } from './';
-import { saveToLocalStorage } from '../utils/localStorage';
 
 const MyRoutines = ({
   token,
   setMyRoutineEdit,
   setMyRoutineActivityEdit,
   setSelectedActivity,
-  setToken,
 }) => {
   const [routine, setRoutine] = useState([]);
   const [activities, setActivities] = useState([]);
   const [showActivity, setShowActivity] = useState({});
 
   const navigate = useNavigate();
-
-  async function getRoutines() {
-    try {
-      let result = null;
-
-      if (token) {
-        result = await getMyUser(token);
-
-        if (result && result.name === 'JsonWebTokenError') {
-          saveToLocalStorage('');
-          setToken('');
-        } else {
-          setRoutine(result.allMyRoutines);
-        }
-      }
-      return result;
-    } catch (error) {}
-  }
 
   async function removeRoutine(post) {
     try {
@@ -77,7 +57,16 @@ const MyRoutines = ({
   }
 
   useEffect(() => {
-    getRoutines();
+    if (!token) return;
+    let active = true;
+    async function loadRoutines() {
+      const result = await getMyUser(token);
+      if (active && Array.isArray(result?.allMyRoutines)) {
+        setRoutine(result.allMyRoutines);
+      }
+    }
+    void loadRoutines();
+    return () => { active = false; };
   }, [token, showActivity]);
 
   useEffect(() => {

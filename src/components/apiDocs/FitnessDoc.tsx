@@ -40,32 +40,11 @@ function FitnessDoc() {
           </span>
         </p>
         <hr />
-        <h3 className="subsection-title">Registration</h3>
-        <p className="doc-code">pelnik.dev/api/fitness/users/register</p>
+        <h3 className="subsection-title">Authentication</h3>
         <p className="doc-text">
-          You can get routines and activities without a user token, but to do
-          most things, first you will need a user token. To register a user, you
-          will need to send just a username and password.
-        </p>
-        <p className="doc-curl">
-          curl https://pelnik.dev/api/fitness/users/register -X POST -H
-          &quot;Content-Type: application/json&quot; -d &apos;&#123;
-          &quot;username&quot;: &quot;&#91;FunGuy23&#93;&quot;,
-          &quot;password&quot;: &quot;&#91;verysecure&#93;&quot;&#125;&apos;
-        </p>
-        <hr />
-        <h3 className="subsection-title">Login</h3>
-        <p className="doc-code">pelnik.dev/api/fitness/users/login</p>
-        <p className="doc-text">
-          You can get routines and activities without a user token, but to do
-          most things, first you will need a user token. To login a user, you
-          will need to send a username and password.
-        </p>
-        <p className="doc-curl">
-          curl https://pelnik.dev/api/fitness/users/login -X POST -H
-          &quot;Content-Type: application/json&quot; -d &apos;&#123;
-          &quot;username&quot;: &quot;&#91;FunGuy23&#93;&quot;,
-          &quot;password&quot;: &quot;&#91;verysecure&#93;&quot; &#125;&apos;
+          To get a Bearer token, send your username and password to
+          {' '}<code>POST /api/auth/login</code> or create an account at
+          {' '}<code>POST /api/auth/register</code>.
         </p>
         <hr />
         <h3 className="subsection-title">Get My Routines</h3>

@@ -1,17 +1,10 @@
 const { stampMigrations } = require('../../migrations');
-// require in the database adapter functions as you write them (createUser, createActivity...)
-const { createUser } = require('./users.js');
-const { createActivity, getAllActivities } = require('./activities.js');
-const {
-  createRoutine,
-  getRoutinesWithoutActivities,
-} = require('./routines.js');
-
-const { addActivityToRoutine } = require('./routine_activities');
+const { createAuthTables, seedAccounts } = require('../../auth');
+const { createUser, createActivity, createRoutine, addActivityToRoutine } = require('./index');
 const client = require('./client');
 
 // One insert at a time, so ids follow array order on every seed (the
-// routines below refer to users and activities by id).
+// routine and activity fixtures are paired by their insertion order).
 async function createInOrder(items, create) {
   const created = [];
   for (const item of items) {
@@ -20,10 +13,10 @@ async function createInOrder(items, create) {
   return created;
 }
 
-async function dropTables() {
+async function dropTables(db) {
   console.log('Dropping All Tables...');
   try {
-    await client.query(`
+    await db.query(`
       DROP TABLE IF EXISTS routine_activities;
       DROP TABLE IF EXISTS activities;
       DROP TABLE IF EXISTS routines;
@@ -37,27 +30,27 @@ async function dropTables() {
   }
 }
 
-async function createTables() {
+async function createTables(db, ifNotExists = false) {
   console.log('Starting to build tables...');
+  const clause = ifNotExists ? 'IF NOT EXISTS ' : '';
   try {
-    await client.query(`
-      CREATE TABLE users (
-        id SERIAL PRIMARY KEY,
-        username VARCHAR(255) UNIQUE NOT NULL,
-        password VARCHAR(255) NOT NULL
+    await db.query(`
+      CREATE TABLE ${clause}users (
+        id INTEGER PRIMARY KEY,
+        username VARCHAR(255) UNIQUE NOT NULL
       );
     `);
 
-    await client.query(`
-       CREATE TABLE activities (
+    await db.query(`
+       CREATE TABLE ${clause}activities (
          id SERIAL PRIMARY KEY,
          name VARCHAR(255) UNIQUE NOT NULL,
          description TEXT NOT NULL
        );
      `);
 
-    await client.query(`
-       CREATE TABLE routines (
+    await db.query(`
+       CREATE TABLE ${clause}routines (
          id SERIAL PRIMARY KEY,
          "creatorId" INTEGER REFERENCES users(id),
          "isPublic" BOOLEAN DEFAULT false,
@@ -66,8 +59,8 @@ async function createTables() {
        );
      `);
 
-    await client.query(`
-       CREATE TABLE routine_activities (
+    await db.query(`
+       CREATE TABLE ${clause}routine_activities (
          id SERIAL PRIMARY KEY,
          "routineId" INTEGER REFERENCES routines(id),
          "activityId" INTEGER REFERENCES activities(id),
@@ -83,27 +76,7 @@ async function createTables() {
   }
 }
 
-/* 
-
-DO NOT CHANGE ANYTHING BELOW. This is default seed data, and will help you start testing, before getting to the tests. 
-
-*/
-
-async function createInitialUsers() {
-  console.log('Starting to create users...');
-  try {
-    const usersToCreate = [
-      { username: 'albert', password: 'bertie99' },
-      { username: 'sandra', password: 'sandra123' },
-      { username: 'glamgal', password: 'glamgal123' },
-    ];
-    const users = await createInOrder(usersToCreate, createUser);
-  } catch (error) {
-    console.error('Error creating users!');
-    throw error;
-  }
-}
-async function createInitialActivities() {
+async function createInitialActivities(db) {
   try {
     console.log('Starting to create activities...');
 
@@ -126,58 +99,48 @@ async function createInitialActivities() {
       { name: 'treadmill', description: 'running' },
       { name: 'stairs', description: 'climb those stairs' },
     ];
-    const activities = await createInOrder(activitiesToCreate, createActivity);
-
-    console.log('activities created:');
-    console.log(activities);
-
-    console.log('Finished creating activities!');
+    return await createInOrder(activitiesToCreate, (activity) => createActivity(activity, db));
   } catch (error) {
     console.error('Error creating activities!');
     throw error;
   }
 }
 
-async function createInitialRoutines() {
+async function createInitialRoutines({ albert, sandra }, db) {
   console.log('starting to create routines...');
 
   const routinesToCreate = [
     {
-      creatorId: 2,
+      creatorId: sandra.id,
       isPublic: false,
       name: 'Bicep Day',
       goal: 'Work the Back and Biceps.',
     },
     {
-      creatorId: 1,
+      creatorId: albert.id,
       isPublic: true,
       name: 'Chest Day',
       goal: 'To beef up the Chest and Triceps!',
     },
     {
-      creatorId: 1,
+      creatorId: albert.id,
       isPublic: false,
       name: 'Leg Day',
       goal: 'Running, stairs, squats',
     },
     {
-      creatorId: 2,
+      creatorId: sandra.id,
       isPublic: true,
       name: 'Cardio Day',
       goal: 'Running, stairs. Stuff that gets your heart pumping!',
     },
   ];
-  const routines = await createInOrder(routinesToCreate, createRoutine);
-  console.log('Routines Created: ', routines);
-  console.log('Finished creating routines.');
+  return createInOrder(routinesToCreate, (routine) => createRoutine(routine, db));
 }
 
-async function createInitialRoutineActivities() {
-  console.log('starting to create routine_activities...');
-  const [bicepRoutine, chestRoutine, legRoutine, cardioRoutine] =
-    await getRoutinesWithoutActivities();
-  const [bicep1, bicep2, chest1, chest2, leg1, leg2, leg3] =
-    await getAllActivities();
+async function createInitialRoutineActivities(routines, activities, db) {
+  const [bicepRoutine, chestRoutine, legRoutine, cardioRoutine] = routines;
+  const [bicep1, bicep2, chest1, chest2, leg1, leg2, leg3] = activities;
   const routineActivitiesToCreate = [
     {
       routineId: bicepRoutine.id,
@@ -234,88 +197,56 @@ async function createInitialRoutineActivities() {
       duration: 15,
     },
   ];
-  const routineActivities = await createInOrder(
-    routineActivitiesToCreate,
-    addActivityToRoutine
-  );
-  console.log('routine_activities created: ', routineActivities);
-  console.log('Finished creating routine_activities!');
+  await createInOrder(routineActivitiesToCreate, (entry) => addActivityToRoutine(entry, db));
+}
+
+async function seedDemoData(accounts, db) {
+  await createInOrder(Object.values(accounts), (account) => createUser(account, db));
+  const activities = await createInitialActivities(db);
+  const routines = await createInitialRoutines(accounts, db);
+  await createInitialRoutineActivities(routines, activities, db);
+}
+
+async function buildDemoData(accounts, db = client) {
+  await dropTables(db);
+  await createTables(db);
+  await seedDemoData(accounts, db);
 }
 
 async function rebuildDB() {
-  try {
-    await dropTables();
-    await createTables();
-    await stampMigrations('fitness');
-    await createInitialUsers();
-    await createInitialActivities();
-    await createInitialRoutines();
-    await createInitialRoutineActivities();
-  } catch (error) {
-    console.log('Error during rebuildDB');
-    throw error;
-  }
+  await createAuthTables();
+  const accounts = await seedAccounts();
+  await buildDemoData(accounts);
+  await stampMigrations('fitness');
 }
 
 async function createTablesIfNotExist() {
-  try {
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS users (
-        id SERIAL PRIMARY KEY,
-        username VARCHAR(255) UNIQUE NOT NULL,
-        password VARCHAR(255) NOT NULL
-      );
-    `);
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS activities (
-        id SERIAL PRIMARY KEY,
-        name VARCHAR(255) UNIQUE NOT NULL,
-        description TEXT NOT NULL
-      );
-    `);
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS routines (
-        id SERIAL PRIMARY KEY,
-        "creatorId" INTEGER REFERENCES users(id),
-        "isPublic" BOOLEAN DEFAULT false,
-        name VARCHAR(255) UNIQUE NOT NULL,
-        goal TEXT NOT NULL
-      );
-    `);
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS routine_activities (
-        id SERIAL PRIMARY KEY,
-        "routineId" INTEGER REFERENCES routines(id),
-        "activityId" INTEGER REFERENCES activities(id),
-        duration INTEGER,
-        count INTEGER,
-        UNIQUE("routineId","activityId")
-      );
-    `);
-  } catch (error) {
-    console.error('Error creating tables if not exist', error);
-    throw error;
-  }
+  await createTables(client, true);
 }
 
 async function ensureDbInitialized() {
   try {
     await createTablesIfNotExist();
-    const { rows } = await client.query('SELECT COUNT(*) FROM users');
-    if (parseInt(rows[0].count) === 0) {
-      console.log('Fitness DB is empty, seeding initial data...');
-      await createInitialUsers();
-      await createInitialActivities();
-      await createInitialRoutines();
-      await createInitialRoutineActivities();
-      console.log('Fitness DB seeding complete.');
+    const { rows: [schema] } = await client.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM pg_attribute
+        WHERE attrelid = 'users'::regclass AND attname = 'password' AND NOT attisdropped
+      ) AS legacy
+    `);
+    if (schema.legacy) {
+      console.warn('Run npm run migrate to upgrade the legacy Fitness database.');
+      return;
+    }
+    const { rows: [state] } = await client.query('SELECT EXISTS (SELECT 1 FROM users) AS has_users');
+    if (!state.has_users) {
+      await createAuthTables();
+      const accounts = await seedAccounts();
+      await seedDemoData(accounts, client);
+      await stampMigrations('fitness');
     }
   } catch (error) {
     console.error('Fitness DB auto-init failed:', error.message);
   }
 }
 
-module.exports = {
-  rebuildDB,
-  ensureDbInitialized,
-};
+module.exports = { buildDemoData, rebuildDB, ensureDbInitialized };

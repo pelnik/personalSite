@@ -2,42 +2,6 @@
 // to Express in development.
 const BASE = '/api/fitness';
 
-export const registerAccount = async (username, password) => {
-  try {
-    const response = await fetch(`${BASE}/users/register`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        username,
-        password,
-      }),
-    });
-
-    const result = await response.json();
-    return result;
-  } catch (error) {}
-};
-
-export const loginAccount = async (username, password) => {
-  try {
-    const response = await fetch(`${BASE}/users/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        username,
-        password,
-      }),
-    });
-
-    const result = await response.json();
-    return result;
-  } catch (error) {}
-};
-
 export const getAllRoutines = async () => {
   try {
     const response = await fetch(`${BASE}/routines`, {

@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   Navbar,
-  Register,
-  Login,
   Routines,
   MyRoutines,
   UpdateRoutine,
@@ -13,15 +11,14 @@ import {
   CreatorRoutines,
   RoutineWithActivity,
   UpdateActivity,
-  Homepage,
   BadPath,
 } from './';
-import { Routes, Route } from 'react-router-dom';
-import { getTokenFromLocalStorage } from '../utils/localStorage';
+import { Navigate, Routes, Route } from 'react-router-dom';
+import { useAuth } from '../../../../components/Auth';
 import '../../../../css/fitness-tracker.css';
 
 const Main = () => {
-  const [token, setToken] = useState('');
+  const { token } = useAuth();
   const [myRoutineEdit, setMyRoutineEdit] = useState({});
   const [myRoutineActivityEdit, setMyRoutineActivityEdit] = useState({});
   const [activityEdit, setActivityEdit] = useState({});
@@ -29,14 +26,13 @@ const Main = () => {
   const [selectedActivity, setSelectedActivity] = useState({});
 
   useEffect(() => {
-    setToken(getTokenFromLocalStorage());
     document.title = `FitnessTrackr - The Fun Fitness Routine Tracking Site! -
     Matthew Pelnik, Data Analyst, Databricks and Spark`;
   }, []);
 
   return (
     <div id="fitnessMain">
-      <Navbar setToken={setToken} token={token} />
+      <Navbar token={token} />
       <Routes>
         <Route
           path="/"
@@ -50,11 +46,11 @@ const Main = () => {
         />
         <Route
           path="users/register"
-          element={<Register setToken={setToken} token={token} />}
+          element={<Navigate to="/login?next=/fitness/my-routines" replace />}
         />
         <Route
           path="users/login"
-          element={<Login setToken={setToken} token={token} />}
+          element={<Navigate to="/login?next=/fitness/my-routines" replace />}
         />
         <Route
           path="routines"
@@ -71,7 +67,6 @@ const Main = () => {
           element={
             <MyRoutines
               token={token}
-              setToken={setToken}
               setMyRoutineEdit={setMyRoutineEdit}
               setMyRoutineActivityEdit={setMyRoutineActivityEdit}
               setSelectedActivity={setSelectedActivity}

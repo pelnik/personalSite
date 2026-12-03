@@ -87,25 +87,17 @@ test.describe('Fitness Tracker demo', () => {
     await expect(page.getByText('bench press').first()).toBeVisible();
   });
 
-  // The login page sends you back where you came from (navigate(-1)), so this
-  // starts on another page, the way a visitor would.
   test('logs in from the navbar and shows My Routines', async ({ page }) => {
     await page.goto('/fitness');
     await page.getByLabel('Log In').click();
-    await expect(page).toHaveURL('/fitness/users/login');
+    await expect(page).toHaveURL('/login?next=/fitness/my-routines');
 
-    await page.locator('input[name="username"]').fill('albert');
-    await page.locator('input[name="password"]').fill('bertie99');
-    await page.getByRole('button', { name: 'Submit' }).click();
+    await page.getByLabel('Username').fill('albert');
+    await page.getByLabel('Password').fill('bertie99');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
 
-    // KNOWN BUG: after login the page both navigates to My Routines and
-    // navigates back (navigate(-1)), so where you land depends on timing.
-    // Only check that the login took effect.
-    await expect(page.getByLabel('Log Out')).toBeVisible();
-
-    // Wherever login landed, the My Routines link goes to the same page.
-    await page.getByRole('link', { name: 'My Routines' }).click();
     await expect(page).toHaveURL('/fitness/my-routines');
+    await expect(page.getByRole('button', { name: 'Log Out' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'My Routines', level: 1 })).toBeVisible();
     // Both of albert's routines, including the private Leg Day, and no one else's.
     await expect(page.getByRole('heading', { name: 'Name: Chest Day' })).toBeVisible();
@@ -116,33 +108,40 @@ test.describe('Fitness Tracker demo', () => {
     ]);
   });
 
-  // KNOWN BUG: the token is restored from localStorage after the first
-  // render, and My Routines redirects logged-out visitors on that render, so
-  // loading /fitness/my-routines directly always bounces to /fitness.
-  test('KNOWN BUG: loading My Routines directly bounces to /fitness', async ({ page }) => {
-    await page.goto('/fitness');
-    await page.getByLabel('Log In').click();
-    await page.locator('input[name="username"]').fill('albert');
-    await page.locator('input[name="password"]').fill('bertie99');
-    await page.getByRole('button', { name: 'Submit' }).click();
-    await expect(page.getByLabel('Log Out')).toBeVisible();
+  for (const path of ['/fitness/users/login', '/fitness/users/register']) {
+    test(`${path} redirects to the shared login and lands on My Routines`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page).toHaveURL('/login?next=/fitness/my-routines');
+      await page.getByLabel('Username').fill('albert');
+      await page.getByLabel('Password').fill('bertie99');
+      await page.getByRole('button', { name: 'Log in', exact: true }).click();
+
+      await expect(page).toHaveURL('/fitness/my-routines');
+    });
+  }
+
+  test('loading My Routines directly stays there when signed in', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('Username').fill('albert');
+    await page.getByLabel('Password').fill('bertie99');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL('/');
 
     await page.goto('/fitness/my-routines');
-
-    await expect(page).toHaveURL('/fitness');
-    await expect(page.getByLabel('Log Out')).toBeVisible();
+    await expect(page).toHaveURL('/fitness/my-routines');
+    await expect(page.getByRole('heading', { name: 'Name: Leg Day' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log Out' })).toBeVisible();
   });
 
   test('rejects a wrong password', async ({ page, allowErrors }) => {
-    allowErrors(/HTTP 400: .*\/api\/fitness\/users\/login$/, /status of 400 \(Bad Request\)/);
-    await page.goto('/fitness');
-    await page.getByLabel('Log In').click();
+    allowErrors(/HTTP 400: .*\/api\/auth\/login$/, /status of 400 \(Bad Request\)/);
+    await page.goto('/login');
 
-    await page.locator('input[name="username"]').fill('albert');
-    await page.locator('input[name="password"]').fill('wrongpassword');
-    await page.getByRole('button', { name: 'Submit' }).click();
+    await page.getByLabel('Username').fill('albert');
+    await page.getByLabel('Password').fill('wrongpassword');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
 
-    await expect(page.getByText('Wrong username and/or password')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('Username or password is incorrect');
   });
 });
 
