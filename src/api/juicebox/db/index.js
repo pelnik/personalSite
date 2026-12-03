@@ -14,24 +14,33 @@ async function getAllUsers() {
   return rows;
 }
 
-async function createUser({ username, password, name, location }) {
+async function createUser({ id, username, name, location }, db = client) {
   try {
     const {
       rows: [user],
-    } = await client.query(
+    } = await db.query(
       `
-      INSERT INTO users(username, password, name, location)
+      INSERT INTO users(id, username, name, location)
       VALUES($1, $2, $3, $4)
-      ON CONFLICT (username) DO NOTHING
+      ON CONFLICT (id) DO NOTHING
       RETURNING *;
     `,
-      [username, password, name, location]
+      [id, username, name, location]
     );
 
     return user;
   } catch (error) {
     throw error;
   }
+}
+
+async function ensureProfile(account) {
+  await client.query(
+    `INSERT INTO users(id, username, name) VALUES ($1, $2, $2)
+     ON CONFLICT (id) DO NOTHING`,
+    [account.id, account.username]
+  );
+  return getUserById(account.id);
 }
 
 async function updateUser(id, fields = {}) {
@@ -62,11 +71,11 @@ async function updateUser(id, fields = {}) {
   }
 }
 
-async function createPost({ authorId, title, content, tags = [] }) {
+async function createPost({ authorId, title, content, tags = [] }, db = client) {
   try {
     const {
       rows: [posts],
-    } = await client.query(
+    } = await db.query(
       `
       INSERT INTO posts("authorId", title, content)
       VALUES($1, $2, $3)
@@ -75,9 +84,9 @@ async function createPost({ authorId, title, content, tags = [] }) {
       [authorId, title, content]
     );
 
-    const tagList = await createTags(tags);
+    const tagList = await createTags(tags, db);
 
-    return await addTagsToPost(posts.id, tagList);
+    return await addTagsToPost(posts.id, tagList, db);
   } catch (error) {
     throw error;
   }
@@ -192,8 +201,6 @@ async function getUserById(userId) {
       return;
     }
 
-    delete user.password;
-
     const posts = await getPostsByUser(userId);
     user.posts = posts;
 
@@ -203,7 +210,7 @@ async function getUserById(userId) {
   }
 }
 
-async function createTags(tagList) {
+async function createTags(tagList, db = client) {
   if (tagList.length === 0) {
     return;
   }
@@ -211,7 +218,7 @@ async function createTags(tagList) {
   const selectValues = tagList.map((e, index) => `$${index + 1}`).join(', ');
 
   try {
-    await client.query(
+    await db.query(
       `
       INSERT INTO tags( name)
       VALUES(${insertValues})
@@ -220,7 +227,7 @@ async function createTags(tagList) {
       tagList
     );
 
-    const { rows } = await client.query(
+    const { rows } = await db.query(
       `SELECT * FROM tags
       WHERE name 
       in (${selectValues})`,
@@ -232,9 +239,9 @@ async function createTags(tagList) {
   }
 }
 
-async function createPostTag(postId, tagId) {
+async function createPostTag(postId, tagId, db = client) {
   try {
-    await client.query(
+    await db.query(
       `
     INSERT INTO post_tags("postId", "tagId")
     VALUES ($1, $2)
@@ -246,25 +253,23 @@ async function createPostTag(postId, tagId) {
   }
 }
 
-async function addTagsToPost(postId, tagList) {
+async function addTagsToPost(postId, tagList, db = client) {
   try {
-    const createPostTagPromises = tagList.map((tag) =>
-      createPostTag(postId, tag.id)
-    );
+    for (const tag of tagList) {
+      await createPostTag(postId, tag.id, db);
+    }
 
-    await Promise.all(createPostTagPromises);
-
-    return await getPostById(postId);
+    return await getPostById(postId, db);
   } catch (error) {
     throw error;
   }
 }
 
-async function getPostById(postId) {
+async function getPostById(postId, db = client) {
   try {
     const {
       rows: [post],
-    } = await client.query(
+    } = await db.query(
       `
     SELECT *
     FROM posts
@@ -279,7 +284,7 @@ async function getPostById(postId) {
       };
     }
 
-    const { rows: tags } = await client.query(
+    const { rows: tags } = await db.query(
       `
     SELECT tags.*
     FROM tags
@@ -290,7 +295,7 @@ async function getPostById(postId) {
 
     const {
       rows: [author],
-    } = await client.query(
+    } = await db.query(
       `
     SELECT id, username, name, location, active
     FROM users
@@ -328,28 +333,11 @@ async function getPostsByTagName(tagName) {
   }
 }
 
-async function getUserByUsername(username) {
-  try {
-    const {
-      rows: [user],
-    } = await client.query(
-      `
-    SELECT *
-    FROM users 
-    WHERE username=$1;`,
-      [username]
-    );
-
-    return user;
-  } catch (error) {
-    throw error;
-  }
-}
-
 module.exports = {
   client,
   getAllUsers,
   createUser,
+  ensureProfile,
   updateUser,
   createPost,
   updatePost,
@@ -361,6 +349,5 @@ module.exports = {
   addTagsToPost,
   getPostsByTagName,
   getAllTags,
-  getUserByUsername,
   getPostById,
 };
