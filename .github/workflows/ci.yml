@@ -86,59 +86,127 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+
+    permissions:
+      contents: read
+
+    env:
+      SHA: ${{ github.sha }}
+      EC2_HOST: ${{ secrets.EC2_HOST }}
+      EC2_USER: ${{ secrets.EC2_USER }}
+      EC2_PROJECT_PATH: ${{ secrets.EC2_PROJECT_PATH }}
+
     steps:
+      - name: Write deploy SSH key
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$EC2_SSH_KEY" > ~/deploy_key
+
+      - name: Check this commit is newer than the server's
+        id: check
+        run: |
+          printf -v remote 'bash -s -- %q %q' "$EC2_PROJECT_PATH" "$SHA"
+          result=$(ssh -i ~/deploy_key -o StrictHostKeyChecking=no "$EC2_USER@$EC2_HOST" "$remote" <<'REMOTE'
+          set -e
+          cd "$1"
+          SHA=$2
+          git fetch origin main >&2
+          DEPLOYED=$(git rev-parse HEAD)
+          if [[ "$SHA" == "$DEPLOYED" ]] || git merge-base --is-ancestor "$DEPLOYED" "$SHA"; then
+            rm -rf build.incoming
+            if [[ -d build ]]; then
+              cp -a build build.incoming
+            else
+              mkdir build.incoming
+            fi
+            echo deploy
+          elif git merge-base --is-ancestor "$SHA" "$DEPLOYED"; then
+            echo "stale $DEPLOYED"
+          else
+            echo "diverged $DEPLOYED"
+          fi
+          REMOTE
+          )
+          read -r decision deployed <<< "$result"
+          case "$decision" in
+            deploy) ;;
+            stale)
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::Skipped: the server already runs $deployed, which is newer than $SHA"
+              ;;
+            diverged)
+              echo "::error::Server commit $deployed and tested commit $SHA have diverged."
+              exit 1
+              ;;
+            *)
+              echo "::error::Unexpected deploy check result."
+              exit 1
+              ;;
+          esac
+
       - name: Download tested build
+        if: steps.check.outputs.skip != 'true'
         uses: actions/download-artifact@v4
         with:
           name: build
           path: build/
 
       - name: Copy build to EC2
+        if: steps.check.outputs.skip != 'true'
         run: |
-          echo "${{ secrets.EC2_SSH_KEY }}" > /tmp/deploy_key
-          chmod 600 /tmp/deploy_key
-          rsync -avz --delete \
-            -e "ssh -i /tmp/deploy_key -o StrictHostKeyChecking=no" \
-            build/ \
-            ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:${{ secrets.EC2_PROJECT_PATH }}/build/
-          rm /tmp/deploy_key
+          rsync -az --delete \
+            -e "ssh -i ~/deploy_key -o StrictHostKeyChecking=no" \
+            build/ "$EC2_USER@$EC2_HOST:$EC2_PROJECT_PATH/build.incoming/"
 
-      # The SSH session doesn't load nvm, so it's sourced here, and `nvm use`
-      # picks the version in .nvmrc (see DEPLOYMENT.md for upgrading Node).
-      # npm ci installs only production dependencies (the frontend is already
-      # built), so the server always runs with exactly the dependencies in
-      # package-lock.json.
-      #
-      # If nvm use fails (that Node isn't installed on the server) or npm ci
-      # fails partway (it empties node_modules first), the source goes back
-      # to the previous commit and its dependencies are reinstalled, so the
-      # running server can still restart; then the job fails. (build/ has
-      # already been replaced by then: rerun the deploy or revert once the
-      # cause is fixed.)
-      #
-      # The app is deleted and started again from ecosystem.config.js, rather
-      # than restarted, because pm2 restart doesn't apply changed node_args or
-      # limits from the file. The downtime is the same as a restart.
-      - name: Pull source, install dependencies & restart server
+      - name: Deploy tested commit, install dependencies & restart server
+        if: steps.check.outputs.skip != 'true'
         run: |
-          echo "${{ secrets.EC2_SSH_KEY }}" > /tmp/deploy_key
-          chmod 600 /tmp/deploy_key
-          ssh -i /tmp/deploy_key -o StrictHostKeyChecking=no \
-            ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} \
-            "set -e
-             export NVM_DIR=\$HOME/.nvm
-             . \$NVM_DIR/nvm.sh --no-use
-             cd ${{ secrets.EC2_PROJECT_PATH }}
-             PREVIOUS=\$(git rev-parse HEAD)
-             git pull origin main
-             if ! nvm use || ! npm ci --omit=dev; then
-               git reset --hard \$PREVIOUS
-               nvm use || true
-               npm ci --omit=dev || true
-               exit 1
-             fi
-             pm2 delete personalsite 2>/dev/null || true
-             pm2 start ecosystem.config.js
-             pm2 save
-             curl -fsS --retry 10 --retry-delay 3 --retry-connrefused http://localhost/api/health"
-          rm /tmp/deploy_key
+          printf -v remote 'bash -s -- %q %q' "$EC2_PROJECT_PATH" "$SHA"
+          ssh -i ~/deploy_key -o StrictHostKeyChecking=no "$EC2_USER@$EC2_HOST" "$remote" <<'REMOTE'
+          set -e
+          cd "$1"
+          SHA=$2
+          export NVM_DIR="$HOME/.nvm"
+          . "$NVM_DIR/nvm.sh" --no-use
+
+          PREVIOUS=$(git rev-parse HEAD)
+          git merge --ff-only "$SHA"
+          if ! nvm use || ! npm ci --omit=dev; then
+            git reset --hard "$PREVIOUS"
+            nvm use || true
+            npm ci --omit=dev || true
+            rm -rf build.incoming
+            exit 1
+          fi
+
+          rm -rf build.previous
+          if [[ -d build ]]; then
+            mv build build.previous
+          fi
+          mv build.incoming build
+
+          # A fresh start applies settings and limits from ecosystem.config.js.
+          pm2 delete personalsite 2>/dev/null || true
+          pm2 start ecosystem.config.js
+          pm2 save
+          curl -fsS --retry 10 --retry-delay 3 --retry-connrefused http://localhost/api/health
+          REMOTE
+
+      - name: Warn if main has moved on
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$tip" != "$SHA" ]]; then
+            echo "::warning::main is now at $tip. Its own deploy should follow this one. If that run's deploy job shows as cancelled, re-run it."
+          fi
+
+      - name: Remove deploy SSH key
+        if: always()
+        run: rm -f ~/deploy_key

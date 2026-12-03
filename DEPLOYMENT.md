@@ -13,12 +13,11 @@ Everything runs from `.github/workflows/ci.yml` on a merge to `main`:
    - functional e2e tests against that build
    - uploads `build/` as an artifact
 2. **`deploy` job** (only if `test` passed):
-   1. Downloads that same `build/` and rsyncs it to the server.
-   2. Over SSH:
-      - loads nvm, `git pull origin main`, then `nvm use` (the version in `.nvmrc`). If that version isn't installed on the server, the deploy stops here and the running server isn't touched.
-      - `npm ci --omit=dev`: production dependencies only, because the frontend is already built
-      - `pm2 delete personalsite`, then `pm2 start ecosystem.config.js` and `pm2 save`. The app is started fresh from the file so changed Node flags and limits apply; `pm2 restart` wouldn't pick them up.
-      - `curl http://localhost/api/health`, retried for about 30 seconds. If the server doesn't come back healthy, the job fails.
+   1. Deploy jobs run one at a time. A run skips deployment if the server is already on a newer commit.
+   2. Downloads the tested artifact and uploads it to `build.incoming/` on EC2.
+   3. Fast-forwards to the exact tested commit, loads the Node version from `.nvmrc` and installs production dependencies with `npm ci --omit=dev`. If selecting Node or installing fails, the server restores the previous commit and dependencies and keeps the live build.
+   4. Moves the live build to `build.previous/` and moves the staged build into place. Starts PM2 fresh from `ecosystem.config.js` to apply the release's settings, saves the process list and checks `/api/health`.
+   5. Warns if `main` has advanced. If GitHub cancelled that newer commit's waiting deploy, rerun it.
 
 **Never run `npm run build` on the server.** It doesn't have the memory, and it doesn't have the dev dependencies either.
 
@@ -201,7 +200,7 @@ Compare two heap snapshots taken a few hours apart:
 
 ## Rollback
 
-- **Normal rollback:** revert the merge commit on `main`. CI deploys the previous version, and its `npm ci` reinstalls the previous dependencies.
+- **Normal rollback:** revert the merge commit on `main`. CI deploys the revert as a newer commit with its matching build and dependencies. Rerunning an older commit skips deployment.
 - **If the server is down and a deploy can't run,** SSH in and start it the old way:
 
   ```bash
