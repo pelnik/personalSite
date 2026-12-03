@@ -50,12 +50,27 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # A newer pg_restore can emit SQL that the Postgres 16 service rejects.
+      # Use the service image's clients so their restore SQL matches the server.
       - name: Select PostgreSQL client for restore tests
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client-16
-          echo '/usr/lib/postgresql/16/bin' >> "$GITHUB_PATH"
+          image=$(docker inspect --format '{{.Config.Image}}' "$POSTGRES_SERVICE_ID")
+          echo "RESTORE_TEST_POSTGRES_IMAGE=$image" >> "$GITHUB_ENV"
+          tools="$RUNNER_TEMP/postgres-clients"
+          mkdir -p "$tools"
+          cat > "$tools/pg-client" <<'CLIENT'
+          #!/usr/bin/env bash
+          set -e
+          scratch=${TMPDIR:-/tmp}
+          exec docker run --rm -i --network host --user "$(id -u):$(id -g)" \
+            -v "$scratch:$scratch" "$RESTORE_TEST_POSTGRES_IMAGE" "${0##*/}" "$@"
+          CLIENT
+          chmod +x "$tools/pg-client"
+          for tool in pg_dump pg_restore psql; do
+            ln -s pg-client "$tools/$tool"
+          done
+          echo "$tools" >> "$GITHUB_PATH"
 
       - name: Run API tests
         run: npm run test:api
