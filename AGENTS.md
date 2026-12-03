@@ -39,6 +39,8 @@ npm run lint              # ESLint (CI fails on errors, not warnings)
 npm run prod              # production server: port 80, plus 443 when Keys/ has certs
 ```
 
+After pulling schema changes, run `npm run migrate` on existing dev databases. `npm run seed:all` builds and stamps the current schemas.
+
 In development, open http://localhost:3001. Vite proxies `/api` to Express, so the frontend always calls its APIs with same-origin paths (`/api/fitness`, `/api/juicebox`). Never hardcode a host.
 
 Copy `.env.example` to `.env`. `JWT_SECRET` is shared by juicebox and fitness auth. `STRIPE_KEY` is only needed for scents payments. Tests don't need a `.env`: any database URL it doesn't set defaults to the docker-compose Postgres (`tests/support/localDatabases.js`).
@@ -122,6 +124,10 @@ SSL:
 - Each module exports its DB functions from a barrel file, `db/index.js`.
 - camelCase for JS names, snake_case for DB columns.
 - `dependencies` is only for what the server needs at runtime, because EC2 installs with `npm ci --omit=dev`. Frontend packages go in `devDependencies`. Prefer pure-JS server packages (e.g. `bcryptjs`); the 512 MB instance can't be relied on to compile native addons.
+
+#### Schema changes
+
+Never change the schema outside a migration. Add each schema change to the owning module's `db/migrations.js` with the next id (for example, `002-new-column`). Update the table definitions used by the seed to match so fresh local fixtures start on the latest schema. Test the migration by creating the previous schema and applying the new migration. Keep applied migrations in their original order and leave their SQL unchanged. Say in the PR description when a migration deletes data.
 
 ### Frontend (TypeScript/React)
 

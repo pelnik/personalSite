@@ -1,3 +1,4 @@
+const { stampMigrations } = require('../../migrations');
 const NUMBER_OF_FAKE_USERS = 100;
 const NUMBER_OF_FAKE_PRODUCTS = 100;
 const MAX_NUMBER_OF_CART_PRODUCTS = 5;
@@ -1203,6 +1204,7 @@ async function rebuildDB() {
     console.log('rebuilding DB');
     await dropTables();
     await createTables();
+    await stampMigrations('scents');
     await createInitialUsers();
     await createInitialCategories();
     await archiveProducts();

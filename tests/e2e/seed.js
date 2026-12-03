@@ -27,21 +27,22 @@ async function seedShowcase(cw, getAccountByUsername) {
 
 async function seed() {
   await ensureTestDatabases();
-  const { client: authClient, rebuildDB: rebuildAuth, getAccountByUsername } = require('../../src/api/auth/db');
+  const { endAllPools } = require('../../src/api/createPool');
+  const { migrateAll } = require('../../src/api/migrations');
+  const { rebuildDB: rebuildAuth, getAccountByUsername } = require('../../src/api/auth/db');
   const juicebox = require('../../src/api/juicebox/db/seed');
-  const { client: juiceboxClient } = require('../../src/api/juicebox/db');
   const fitness = require('../../src/api/fitness-tracker/db/seedData');
-  const fitnessClient = require('../../src/api/fitness-tracker/db/client');
   const cw = require('../../src/api/cw/db');
-  await rebuildAuth();
-  await cw.dropCwTables();
-  await cw.createCwTables();
-  await seedShowcase(cw, getAccountByUsername);
-  await juicebox.rebuildDB();
-  await fitness.rebuildDB();
-  await authClient.end();
-  await juiceboxClient.end();
-  await fitnessClient.end();
-  await cw.client.end();
+  try {
+    await rebuildAuth();
+    await cw.dropCwTables();
+    await cw.createCwTables();
+    await seedShowcase(cw, getAccountByUsername);
+    await juicebox.rebuildDB();
+    await fitness.rebuildDB();
+    await migrateAll();
+  } finally {
+    await endAllPools();
+  }
 }
 seed().catch((error) => { console.error(error); process.exit(1); });

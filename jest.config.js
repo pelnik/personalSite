@@ -43,7 +43,7 @@ module.exports = {
       globalSetup: '<rootDir>/tests/setup.js',
     }),
     // The top-level /api router and shared helpers. Ensure all test databases
-    // exist for its health checks; they only need SELECT 1, not schemas.
+    // exist and are migrated for its health checks.
     apiProject('core', 'src/api', {
       globalSetup: '<rootDir>/tests/setup.js',
     }),

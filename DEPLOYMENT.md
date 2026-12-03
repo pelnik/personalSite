@@ -16,8 +16,13 @@ Everything runs from `.github/workflows/ci.yml` on a merge to `main`:
    1. Deploy jobs run one at a time. A run skips deployment if the server is already on a newer commit.
    2. Downloads the tested artifact and uploads it to `build.incoming/` on EC2.
    3. Fast-forwards to the exact tested commit, loads the Node version from `.nvmrc` and installs production dependencies with `npm ci --omit=dev`. If selecting Node or installing fails, the server restores the previous commit and dependencies and keeps the live build.
-   4. Moves the live build to `build.previous/` and moves the staged build into place. Starts PM2 fresh from `ecosystem.config.js` to apply the release's settings, saves the process list and checks `/api/health`.
-   5. Warns if `main` has advanced. If GitHub cancelled that newer commit's waiting deploy, rerun it.
+   4. Checks for pending migrations. If any are pending, it stops PM2 and backs up each affected database before applying its migrations. The first deploy with migrations records the five baselines and creates any missing tables.
+   5. Moves the live build to `build.previous/` and moves the staged build into place. Starts PM2 fresh from `ecosystem.config.js` to apply the release's settings, saves the process list and checks `/api/health`.
+   6. Warns if `main` has advanced. If GitHub cancelled that newer commit's waiting deploy, rerun it.
+
+On failure, the deploy stops the app, restores the databases changed by its migrations from the matching backups in reverse module order, then restarts the previous release with its matching build. The restore discards writes made to those databases between the migration and the rollback. If a database restore fails, the deploy leaves the app stopped. See [Restoring a database after a failed migration](#restoring-a-database-after-a-failed-migration).
+
+The server needs `pg_dump`, `pg_restore` and `psql` from PostgreSQL 18 to match the production server. Run the tools with `--version` as `ubuntu` and install `postgresql-client-18` if needed. Deploys keep the newest five dumps per module in `~/deploy-backups/` and write the current deploy's backup and migration records to `manifest.json` in that directory.
 
 **Never run `npm run build` on the server.** It doesn't have the memory, and it doesn't have the dev dependencies either.
 
@@ -60,7 +65,7 @@ Before merging the shared auth API (Part 1 of #57), create the `auth` database o
 
 Before merging Part 1 of #81, create the `cw` database on the production Postgres host and add `CW_DATABASE_URL` to `.env`. The new pool participates in `/api/health`. After Part 1 deploys, run `npm run seed:cw` to create its tables. This seed is safe to rerun and never drops history.
 
-Before merging Part 4 of #99, add the Start delay column to the production CW database. Existing profiles receive the 2-second default.
+Historical setup for Part 4 of #99. The CW baseline now adds `start_delay` when needed. This was the manual command:
 
 ```bash
 psql "$CW_DATABASE_URL" -c 'ALTER TABLE cw_profiles ADD COLUMN IF NOT EXISTS start_delay SMALLINT NOT NULL DEFAULT 2'
@@ -207,3 +212,16 @@ Compare two heap snapshots taken a few hours apart:
   source ~/.nvm/nvm.sh && cd <project folder>
   pm2 delete personalsite; pm2 start "npm run prod" --name personalsite && pm2 save
   ```
+
+## Restoring a database after a failed migration
+
+If automatic recovery fails, keep the app stopped. Inspect `~/deploy-backups/manifest.json` for the failed deploy and correct the reported error before retrying. Retrying the deployment replaces that manifest, so recover the databases before starting another deploy. Run as `ubuntu` in the project directory while it still contains the failed release's restore script:
+
+```bash
+pm2 stop personalsite
+NODE_ENV=production npm run restore-backups -- ~/deploy-backups/manifest.json
+```
+
+The restore replaces each affected database's `public` schema in one transaction using the pre-migration dump. An error stops recovery at that database and reports which databases were restored. Troubleshoot the failed restore before starting the previous app.
+
+After the databases are restored, revert on `main` to deploy the matching code and build. For manual recovery, check out the previous commit, reinstall its production dependencies, and use its matching build before starting PM2. If the failed deploy reached the build swap, that build is in `build.previous/`. If it failed before the swap, the previous build is still in `build/`.

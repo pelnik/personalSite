@@ -1,3 +1,4 @@
+const { stampMigrations } = require('../../migrations');
 const client = require('./client');
 const { createAuthTables, dropAuthTables } = require('./schema');
 const { seedAccounts } = require('./seedAccounts');
@@ -5,6 +6,7 @@ const { seedAccounts } = require('./seedAccounts');
 async function rebuildDB() {
   await dropAuthTables();
   await createAuthTables();
+  await stampMigrations('auth');
   return seedAccounts();
 }
 
