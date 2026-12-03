@@ -61,10 +61,24 @@ describe('/api/scents/users', () => {
       expect(res.status).toBe(400);
       expect(res.body.name).toBe('EmailExistsError');
     });
+
+    it('returns the duplicate email error for concurrent registrations', async () => {
+      const email = `race-${randomUUID()}@example.com`;
+      const responses = await Promise.all([1, 2].map(() =>
+        api().post('/api/scents/users/register').send({
+          username: `race-${randomUUID()}`, password: 'password123', name: 'New', email,
+        }),
+      ));
+
+      const success = responses.find(({ status }) => status === 200);
+      const rejected = responses.find(({ status }) => status === 400);
+      expect(success?.body.success).toBe(true);
+      expect(rejected?.body.name).toBe('EmailExistsError');
+    });
   });
 
   describe('POST /login', () => {
-    it('logs in with a bcrypt-hashed password and returns the user', async () => {
+    it('logs in with the shared password and returns the storefront profile', async () => {
       const res = await api()
         .post('/api/scents/users/login')
         .send({ username: 'glamgal', password: 'glamgal123' });

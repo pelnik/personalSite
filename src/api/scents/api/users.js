@@ -10,6 +10,10 @@ const {
 const { createAccount, authenticateAccount, signToken } = require("../../auth");
 const { requireUser, requireAdminUser } = require("./utils.js");
 const usersRouter = express.Router();
+const EMAIL_EXISTS_ERROR = {
+  name: "EmailExistsError",
+  message: "A user by that email already exists",
+};
 
 // POST /api/users/register
 usersRouter.post("/register", async (req, res, next) => {
@@ -37,10 +41,7 @@ usersRouter.post("/register", async (req, res, next) => {
 
   try {
     if (await getUserByEmail(email)) {
-      return next({
-        name: "EmailExistsError",
-        message: "A user by that email already exists",
-      });
+      return next(EMAIL_EXISTS_ERROR);
     }
 
     const account = await createAccount({ username, password });
@@ -58,8 +59,12 @@ usersRouter.post("/register", async (req, res, next) => {
       message: "thank you for signing up",
       token: signToken(account),
     });
-  } catch ({ name, message }) {
-    next({ name, message });
+  } catch (error) {
+    if (error.code === "23505" && error.constraint === "users_email_key") {
+      return next(EMAIL_EXISTS_ERROR);
+    }
+    const { name, message } = error;
+    return next({ name, message });
   }
 });
 
