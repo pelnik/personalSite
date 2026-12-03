@@ -44,6 +44,7 @@ GitHub secrets the deploy needs: `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `EC2_PRO
   - Binding ports below 1024 as a non-root user needs a capability on the `node` binary. Check with `getcap $(which node)`.
   - **Each new Node version needs this granted again** (see [Upgrading Node](#upgrading-node)), or the server can't bind 80 or 443.
 - **`.env` in the project folder:**
+  - `NODE_ENV=production` so destructive seed scripts refuse to run
   - `DATABASE_URL`, `FITNESS_DATABASE_URL`, `SCENTS_DATABASE_URL`, `AUTH_DATABASE_URL`, `CW_DATABASE_URL`
   - `JWT_SECRET`
   - `STRIPE_KEY`, `PROD_STRIPE_KEY`
@@ -61,9 +62,9 @@ The site uses Let's Encrypt certificates, renewed by certbot (set up in #23):
 
 ## One-time setup
 
-Before merging the shared auth API (Part 1 of #57), create the `auth` database on the same Postgres host as the other databases and add `AUTH_DATABASE_URL` to the server's `.env`. The new pool is included in `/api/health`, so the deploy health check requires this setup. After that deploy, run `npm run seed:auth` **once, on the empty auth database**. Once site registration is available, use `npm run auth:make-admin -- <username>` to grant site admin access.
+Before merging the shared auth API (Part 1 of #57), create the `auth` database on the same Postgres host as the other databases and add `AUTH_DATABASE_URL` to the server's `.env`. The new pool is included in `/api/health`, so the deploy health check requires this setup. The deploy creates its tables (`npm run migrate`, see #88). Once site registration is available, use `npm run auth:make-admin -- <username>` to grant site admin access.
 
-Before merging Part 1 of #81, create the `cw` database on the production Postgres host and add `CW_DATABASE_URL` to `.env`. The new pool participates in `/api/health`. After Part 1 deploys, run `npm run seed:cw` to create its tables. This seed is safe to rerun and never drops history.
+Before merging Part 1 of #81, create the `cw` database on the production Postgres host and add `CW_DATABASE_URL` to `.env`. The new pool participates in `/api/health`. The deploy creates its tables (`npm run migrate`, see #88).
 
 Historical setup for Part 4 of #99. The CW baseline now adds `start_delay` when needed. This was the manual command:
 
@@ -73,7 +74,34 @@ psql "$CW_DATABASE_URL" -c 'ALTER TABLE cw_profiles ADD COLUMN IF NOT EXISTS sta
 
 For local development, run `npm run seed:cw` once to add the column. Test and e2e databases get it during setup.
 
-Do not rerun `seed:auth` or `seed:all` after real accounts exist. `seed:auth` drops every account and resets their ids; a still-valid token could then authenticate as a different account with the same id. If rebuilding auth is ever necessary, plan the account reset and rotate `JWT_SECRET` to invalidate those tokens.
+Use the `seed:*` scripts for local development and tests. All except `seed:cw` refuse to run with `NODE_ENV=production`, which the server's `.env` sets. Change production schemas through migrations. If rebuilding auth is ever necessary, plan the account reset and rotate `JWT_SECRET` to invalidate existing tokens.
+
+### Removing production seed accounts
+
+After the seed guard deploys and before the shared-account demo migrations in #90, set `NODE_ENV=production` in the server's `.env`. Load the database URLs and list any fixture accounts as `ubuntu`, from the project directory:
+
+```bash
+set -a
+. ./.env
+set +a
+printf '%s\n' "$CW_SHOWCASE_USERNAME"
+psql "$AUTH_DATABASE_URL" -c "SELECT id, username, is_admin, created_at FROM accounts WHERE username IN ('albert', 'sandra', 'glamgal')"
+```
+
+If the showcase username is one of those three names, stop and pick another account before deleting the fixtures. If the query lists fixture accounts, delete their CW profiles and then the accounts. CW sessions cascade when their profiles are deleted.
+
+```bash
+IDS=$(psql "$AUTH_DATABASE_URL" -Atc "SELECT string_agg(id::text, ',') FROM accounts WHERE username IN ('albert', 'sandra', 'glamgal')")
+if [[ -n "$IDS" ]]; then
+  psql "$CW_DATABASE_URL" -v ON_ERROR_STOP=1 -c "DELETE FROM cw_profiles WHERE id IN ($IDS)" &&
+    psql "$AUTH_DATABASE_URL" -v ON_ERROR_STOP=1 -c "DELETE FROM accounts WHERE username IN ('albert', 'sandra', 'glamgal')"
+fi
+npm run seed:auth # should refuse and exit 1
+```
+
+Tokens for the deleted accounts stop working. PM2 already starts the app with `NODE_ENV=production`, so setting that variable in `.env` needs no restart.
+
+### Server configuration
 
 Run these once on the server, as `ubuntu`, with nvm loaded (`source ~/.nvm/nvm.sh`).
 

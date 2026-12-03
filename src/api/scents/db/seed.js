@@ -1,3 +1,17 @@
+require('dotenv').config();
+const { refuseInProduction } = require('../../refuseInProduction');
+
+// Check before importing the dev-only faker dependency or initializing Stripe.
+if (require.main === module) {
+  try {
+    refuseInProduction('seed:scents');
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+    return;
+  }
+}
+
 const { stampMigrations } = require('../../migrations');
 const NUMBER_OF_FAKE_USERS = 100;
 const NUMBER_OF_FAKE_PRODUCTS = 100;
@@ -1218,7 +1232,16 @@ async function rebuildDB() {
 }
 
 if (require.main === module) {
-  rebuildDB();
+  (async () => {
+    try {
+      await rebuildDB();
+    } catch (error) {
+      console.error(error.message);
+      process.exitCode = 1;
+    } finally {
+      await client.end();
+    }
+  })();
 }
 
 module.exports = { dropTables, createTables };
