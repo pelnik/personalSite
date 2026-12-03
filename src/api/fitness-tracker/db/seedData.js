@@ -1,4 +1,4 @@
-const { stampMigrations } = require('../../migrations');
+const { stampMigrations, transaction } = require('../../migrations');
 const { createAuthTables, seedAccounts } = require('../../auth');
 const { createUser, createActivity, createRoutine, addActivityToRoutine } = require('./index');
 const client = require('./client');
@@ -30,6 +30,8 @@ async function dropTables(db) {
   }
 }
 
+// Migration 002-shared-accounts uses this schema. Preserve its original DDL
+// before changing these definitions for a later seed.
 async function createTables(db, ifNotExists = false) {
   console.log('Starting to build tables...');
   const clause = ifNotExists ? 'IF NOT EXISTS ' : '';
@@ -220,30 +222,32 @@ async function rebuildDB() {
   await stampMigrations('fitness');
 }
 
-async function createTablesIfNotExist() {
-  await createTables(client, true);
+async function createTablesIfNotExist(db) {
+  await createTables(db, true);
 }
 
 async function ensureDbInitialized() {
   try {
-    await createTablesIfNotExist();
-    const { rows: [schema] } = await client.query(`
-      SELECT EXISTS (
-        SELECT 1 FROM pg_attribute
-        WHERE attrelid = 'users'::regclass AND attname = 'password' AND NOT attisdropped
-      ) AS legacy
-    `);
-    if (schema.legacy) {
-      console.warn('Run npm run migrate to upgrade the legacy Fitness database.');
-      return;
-    }
-    const { rows: [state] } = await client.query('SELECT EXISTS (SELECT 1 FROM users) AS has_users');
-    if (!state.has_users) {
-      await createAuthTables();
-      const accounts = await seedAccounts();
-      await seedDemoData(accounts, client);
-      await stampMigrations('fitness');
-    }
+    await transaction(client, async (db) => {
+      await createTablesIfNotExist(db);
+      const { rows: [schema] } = await db.query(`
+        SELECT EXISTS (
+          SELECT 1 FROM pg_attribute
+          WHERE attrelid = 'users'::regclass AND attname = 'password' AND NOT attisdropped
+        ) AS legacy
+      `);
+      if (schema.legacy) {
+        console.warn('Run npm run migrate to upgrade the legacy Fitness database.');
+        return;
+      }
+      const { rows: [state] } = await db.query('SELECT EXISTS (SELECT 1 FROM users) AS has_users');
+      if (!state.has_users) {
+        await createAuthTables();
+        const accounts = await seedAccounts();
+        await seedDemoData(accounts, db);
+        await stampMigrations('fitness', db);
+      }
+    });
   } catch (error) {
     console.error('Fitness DB auto-init failed:', error.message);
   }

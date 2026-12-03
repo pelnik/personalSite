@@ -65,19 +65,21 @@ async function transaction(pool, work) {
   }
 }
 
-async function ensureMigrationsTable(pool) {
+async function createMigrationsTable(db) {
   // Serialize the initial CREATE TABLE even when modules share a database.
-  await transaction(pool, async (db) => {
-    await db.query("SELECT pg_advisory_xact_lock(hashtext('schema_migrations'))");
-    await db.query(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        module TEXT NOT NULL,
-        id TEXT NOT NULL,
-        applied_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-        PRIMARY KEY (module, id)
-      )
-    `);
-  });
+  await db.query("SELECT pg_advisory_xact_lock(hashtext('schema_migrations'))");
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      module TEXT NOT NULL,
+      id TEXT NOT NULL,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (module, id)
+    )
+  `);
+}
+
+async function ensureMigrationsTable(pool) {
+  await transaction(pool, createMigrationsTable);
 }
 
 async function appliedIds(module) {
@@ -172,13 +174,17 @@ async function runMigrations(module, {
   return applied;
 }
 
-async function stampMigrations(module) {
+async function stampMigrations(module, db) {
   const { name, pool, migrations } = getModule(module);
-  await ensureMigrationsTable(pool);
-  await pool.query(
-    'INSERT INTO schema_migrations (module, id) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING',
-    [name, migrations.map(({ id }) => id)]
-  );
+  async function stamp(connection) {
+    await createMigrationsTable(connection);
+    await connection.query(
+      'INSERT INTO schema_migrations (module, id) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING',
+      [name, migrations.map(({ id }) => id)],
+    );
+  }
+  if (db) await stamp(db);
+  else await transaction(pool, stamp);
 }
 
 async function migrateAll(options) {
@@ -209,6 +215,6 @@ async function checkSchemas(names) {
 }
 
 module.exports = {
-  MODULES, ensureMigrationsTable, appliedIds, pendingMigrations, runMigrations,
+  MODULES, transaction, ensureMigrationsTable, appliedIds, pendingMigrations, runMigrations,
   stampMigrations, migrateAll, pendingAll, checkSchemas,
 };

@@ -18,9 +18,9 @@ it('replaces legacy users and routines with demo data linked to shared accounts'
 
     await sharedAccounts.up(db);
 
-    const { rows: profiles } = await db.query('SELECT * FROM users ORDER BY username');
+    const { rows: profiles, fields: profileColumns } = await db.query('SELECT * FROM users ORDER BY username');
     expect(profiles.map(({ username }) => username)).toEqual(['albert', 'glamgal', 'sandra']);
-    expect(profiles[0]).not.toHaveProperty('password');
+    expect(profileColumns.map(({ name }) => name)).toEqual(['id', 'username']);
     const { rows: routines } = await db.query(
       'SELECT name, username FROM routines JOIN users ON "creatorId" = users.id ORDER BY routines.id',
     );
