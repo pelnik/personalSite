@@ -17,7 +17,7 @@ if (require.main === module) {
       refuseInProduction('seed:auth');
       await rebuildDB();
     } catch (error) {
-      console.error(error.message);
+      console.error(error);
       process.exitCode = 1;
     } finally {
       await client.end();
