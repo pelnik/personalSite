@@ -1113,7 +1113,11 @@ async function createInitialProducts() {
                   name: faker.commerce.productName(),
                   description: faker.commerce.productDescription(),
                   price: faker.commerce.price(9, 50, 2, '$'),
-                  pic_url: faker.image.food(300, 200, true),
+                  pic_url: faker.image.urlLoremFlickr({
+                    width: 300,
+                    height: 200,
+                    category: 'food',
+                  }),
                   size,
                   inventory: faker.number.int(5),
                   category_id: faker.number.int({
