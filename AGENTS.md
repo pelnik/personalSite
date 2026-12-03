@@ -189,7 +189,7 @@ Specs are built in local sessions, not by the fixer.
 **The fixer** (`claude-issue-fix.yml`) runs on an issue when Matt adds the `claude-fix` label. Nothing runs on new issues by default, so each run is a deliberate choice.
 
 - The fixer triages first. It only writes a fix if the fix is small and self-contained. Otherwise it comments with the cause and a proposed plan, then stops.
-- It pushes a `claude/issue-N-...` branch and comments a pre-filled "Create PR" link. Matt opens the PR, so CI and the reviewer run as normal. The fixer never merges.
+- It pushes a `claude/issue-N-...` branch and opens the PR itself, with a full description and `Fixes #N`, then links it on the issue. The PR is authored by the Claude GitHub App. CI and the reviewer run on it as on any PR (the reviewer lists that bot in `allowed_bots`). Matt reviews and merges; the fixer never merges.
 - Cost limits: Sonnet, `--max-turns 20`, a 20-minute job timeout, and one run per issue at a time. Set a monthly spend limit on the `ANTHROPIC_API_KEY` in the Anthropic Console as a backstop.
 - Only label issues that are clearly described and worth an automated attempt. For anything larger, fix it in a local session.
 

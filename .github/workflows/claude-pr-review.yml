@@ -35,6 +35,9 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           track_progress: true
+          # The fixer (claude-issue-fix.yml) opens its PRs as the Claude GitHub App. The action
+          # refuses bot actors unless they're listed here, so without this its PRs go unreviewed.
+          allowed_bots: claude
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}

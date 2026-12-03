@@ -22,7 +22,9 @@ jobs:
         with:
           fetch-depth: 1
 
-      # Claude pushes a branch and comments a pre-filled "Create PR" link; it never opens or merges a PR itself
+      # Claude pushes a branch and opens a PR for Matt to review; it never merges.
+      # The PR is authored by the Claude GitHub App, so CI and the reviewer still run on it
+      # (the reviewer allows that bot via allowed_bots).
       - uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -52,11 +54,23 @@ jobs:
             - Add or update a test for the bug when the existing test setup makes that practical.
               You can't run the tests here (no database); CI runs them on the PR. Don't install
               dependencies.
+            - Search the tests for `KNOWN BUG` (Grep over `src` and `tests`). If one pins the
+              behavior you're fixing, update it in the same commit to assert the fixed behavior
+              and drop the `KNOWN BUG` name, and remove any workaround that existed only
+              because of the bug. Otherwise CI fails on the old assertion.
             - Commit message references the issue: `fix: <summary> (#${{ github.event.issue.number }})`.
-            - The PR body in your "Create PR" link must include `Fixes #${{ github.event.issue.number }}`.
+            - After the commit is pushed, open the PR yourself (not a draft), with `gh pr create
+              --base main --head <your branch> --title "<the commit message>" --body-file -`.
+              Get the branch name from `git status`. The reviewer reads the description once,
+              when the PR opens, so write it in full now:
+              - what was wrong and what the fix changes
+              - the tests added or updated, and that they weren't run here (CI runs them)
+              - anything else you noticed but didn't fix
+              - `Fixes #${{ github.event.issue.number }}`
+            - Then comment on the issue with a link to the PR.
 
           claude_args: |
             --model claude-sonnet-5-5
             --max-turns 20
-            --allowedTools "Bash(gh issue view:*),Bash(gh issue list:*),Bash(git diff:*),Bash(git status:*),Bash(git log:*)"
+            --allowedTools "Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh pr create:*),Bash(git diff:*),Bash(git status:*),Bash(git log:*)"
             --disallowedTools "WebSearch,WebFetch"
