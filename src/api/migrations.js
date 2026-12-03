@@ -3,6 +3,7 @@ const { mkdir, open, readdir, unlink } = require('node:fs/promises');
 const path = require('node:path');
 const { promisify } = require('node:util');
 const { CHECK_TIMEOUT_MS, timeout } = require('./checkDatabases');
+const { readManifest, writeManifest } = require('./migrationManifest');
 
 const MODULES = [
   {
@@ -46,16 +47,21 @@ function getModule(module) {
 
 async function transaction(pool, work) {
   const db = await pool.connect();
+  let rollbackError;
   try {
     await db.query('BEGIN');
     const result = await work(db);
     await db.query('COMMIT');
     return result;
   } catch (error) {
-    await db.query('ROLLBACK');
+    try {
+      await db.query('ROLLBACK');
+    } catch (rollbackFailure) {
+      rollbackError = rollbackFailure;
+    }
     throw error;
   } finally {
-    db.release();
+    db.release(rollbackError);
   }
 }
 
@@ -113,16 +119,25 @@ async function backupDatabase({ name, envVar }, backupDir, label, dump) {
     .filter((file) => file.startsWith(`${name}-`) && file.endsWith('.dump'))
     .sort((a, b) => b.slice(-27).localeCompare(a.slice(-27)));
   await Promise.all(backups.slice(5).map((file) => unlink(path.join(backupDir, file))));
+  return file;
 }
 
 async function runMigrations(module, {
-  backupDir, label = 'local', execFile: dump = execFile, onApplied,
+  backupDir, label = 'local', manifest, execFile: dump = execFile, onApplied,
 } = {}) {
   const entry = getModule(module);
   const { name, pool } = entry;
   const pending = await pendingMigrations(entry);
   if (!pending.length) return [];
-  if (backupDir) await backupDatabase(entry, backupDir, label, dump);
+  const backup = backupDir && await backupDatabase(entry, backupDir, label, dump);
+  let contents;
+  let record;
+  if (backup && manifest) {
+    contents = await readManifest(manifest);
+    record = { module: name, envVar: entry.envVar, backup, applied: [] };
+    contents.modules.push(record);
+    await writeManifest(manifest, contents);
+  }
   await ensureMigrationsTable(pool);
 
   const applied = [];
@@ -136,10 +151,20 @@ async function runMigrations(module, {
 
       await migration.up(db);
       await db.query('INSERT INTO schema_migrations (module, id) VALUES ($1, $2)', [name, migration.id]);
+      if (record) {
+        // Persist the id before COMMIT so recovery can resolve an interrupted commit.
+        record.inFlight = migration.id;
+        await writeManifest(manifest, contents);
+      }
       return true;
     });
     if (ran) {
       applied.push(migration.id);
+      if (record) {
+        record.applied.push(migration.id);
+        delete record.inFlight;
+        await writeManifest(manifest, contents);
+      }
       onApplied?.(name, migration.id);
     }
   }

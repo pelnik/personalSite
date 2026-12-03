@@ -168,7 +168,7 @@ jobs:
         run: |
           printf -v remote 'bash -s -- %q %q' "$EC2_PROJECT_PATH" "$SHA"
           ssh -i ~/deploy_key -o StrictHostKeyChecking=no "$EC2_USER@$EC2_HOST" "$remote" <<'REMOTE'
-          set -e
+          set -eo pipefail
           cd "$1"
           SHA=$2
           export NVM_DIR="$HOME/.nvm"
@@ -176,37 +176,65 @@ jobs:
 
           PREVIOUS=$(git rev-parse HEAD)
           SWAPPED=0
-          PENDING_BEFORE=0
+          MANIFEST_CURRENT=0
 
           health() {
             curl -fsS --retry 10 --retry-delay 3 --retry-connrefused http://localhost/api/health
           }
 
+          stop_app() {
+            local registered
+            registered=$(pm2 jlist | node -e '
+              const processes = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+              console.log(processes.some(({ name }) => name === "personalsite") ? "yes" : "no");
+            ') || return 1
+            if [[ "$registered" == yes ]]; then
+              pm2 stop personalsite
+            fi
+          }
+
+          restore_failed() {
+            pm2 save || true
+            echo '::error::Restoring the migrated databases failed. Keep the app stopped. See DEPLOYMENT.md, "Restoring a database after a failed migration".'
+            exit 1
+          }
+
           fail() {
-            if [[ "$PENDING_BEFORE" == 0 ]] || {
-              PENDING_NOW=$(node scripts/migrate.js --pending) && [[ "$PENDING_NOW" == "$PENDING_BEFORE" ]];
-            }; then
-              echo "::error::Deploy failed. Restoring $PREVIOUS."
-              pm2 stop personalsite 2>/dev/null || true
-              git reset --hard "$PREVIOUS" || true
-              nvm use || true
-              npm ci --omit=dev || true
-              rm -rf build.incoming || true
-              if [[ "$SWAPPED" == 1 ]]; then
-                rm -rf build || true
-                if [[ -d build.previous ]]; then
-                  mv build.previous build || true
-                fi
-              fi
-              pm2 delete personalsite 2>/dev/null || true
-              pm2 start ecosystem.config.js || true
-              pm2 save || true
-              health || true
+            local restore=no restored='No databases to restore.'
+            if [[ "$MANIFEST_CURRENT" == 1 && -e "$MIGRATION_MANIFEST" ]]; then
+              restore=$(node -e '
+                const { modules } = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+                console.log(modules.some(({ applied, inFlight }) => applied.length || inFlight) ? "yes" : "no");
+              ' "$MIGRATION_MANIFEST") || {
+                stop_app || true
+                restore_failed
+              }
+            fi
+            if [[ "$restore" == yes ]]; then
+              stop_app || restore_failed
+              restored=$(node scripts/restore-backups.js "$MIGRATION_MANIFEST") || {
+                printf '%s\n' "$restored" >&2
+                restore_failed
+              }
             else
               pm2 stop personalsite 2>/dev/null || true
-              pm2 save || true
-              echo '::error::Migrations were applied or could not be verified after the deploy failed. The app is stopped. Backups are in ~/deploy-backups. See DEPLOYMENT.md, "Restoring a database after a failed migration".'
             fi
+
+            git reset --hard "$PREVIOUS" || true
+            nvm use || true
+            npm ci --omit=dev || true
+            rm -rf build.incoming || true
+            if [[ "$SWAPPED" == 1 ]]; then
+              rm -rf build || true
+              if [[ -d build.previous ]]; then
+                mv build.previous build || true
+              fi
+            fi
+            pm2 delete personalsite 2>/dev/null || true
+            pm2 start ecosystem.config.js || true
+            pm2 save || true
+            health || true
+            echo "::error::Deploy failed and rolled back to $PREVIOUS. $restored"
             exit 1
           }
 
@@ -219,11 +247,18 @@ jobs:
             exit 1
           fi
 
+          export NODE_ENV=production
           export MIGRATION_BACKUP_DIR="$HOME/deploy-backups" DEPLOY_SHA="${SHA:0:7}"
-          COUNT=$(node scripts/migrate.js --pending) || fail
-          PENDING_BEFORE=$COUNT
-          if [[ "$PENDING_BEFORE" -gt 0 ]]; then
-            pm2 stop personalsite || fail
+          export MIGRATION_MANIFEST="$MIGRATION_BACKUP_DIR/manifest.json"
+          rm -f "$MIGRATION_MANIFEST" || fail
+          MANIFEST_CURRENT=1
+          PENDING=$(node scripts/migrate.js --pending) || fail
+          if ! [[ "$PENDING" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid pending migration count."
+            fail
+          fi
+          if [[ "$PENDING" -gt 0 ]]; then
+            stop_app || fail
           fi
           node scripts/migrate.js || fail
 

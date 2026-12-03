@@ -1,5 +1,6 @@
 require('dotenv').config();
 const { endAllPools } = require('../src/api/createPool');
+const { initializeManifest } = require('../src/api/migrationManifest');
 const { migrateAll, pendingAll } = require('../src/api/migrations');
 
 async function main() {
@@ -11,9 +12,12 @@ async function main() {
       }
       console.log(pending.reduce((total, [, ids]) => total + ids.length, 0));
     } else {
+      const { MIGRATION_BACKUP_DIR: backupDir, MIGRATION_MANIFEST: manifest, DEPLOY_SHA: label } = process.env;
+      if (backupDir && manifest) await initializeManifest(manifest, label ?? 'local');
       await migrateAll({
-        backupDir: process.env.MIGRATION_BACKUP_DIR,
-        label: process.env.DEPLOY_SHA,
+        backupDir,
+        label,
+        manifest,
         onApplied: (name, id) => console.error(`${name}: applied ${id}`),
       });
     }

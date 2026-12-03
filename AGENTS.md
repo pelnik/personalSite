@@ -127,7 +127,7 @@ SSL:
 
 #### Schema changes
 
-Add each schema change to the owning module's `db/migrations.js` with the next id (for example, `002-new-column`). Update the table definitions used by the seed to match so fresh local fixtures start on the latest schema. Test the migration by creating the previous schema and applying the new migration. Keep applied migrations in their original order and leave their SQL unchanged. Say in the PR description when a migration deletes data.
+Never change the schema outside a migration. Add each schema change to the owning module's `db/migrations.js` with the next id (for example, `002-new-column`). Update the table definitions used by the seed to match so fresh local fixtures start on the latest schema. Test the migration by creating the previous schema and applying the new migration. Keep applied migrations in their original order and leave their SQL unchanged. Say in the PR description when a migration deletes data.
 
 ### Frontend (TypeScript/React)
 

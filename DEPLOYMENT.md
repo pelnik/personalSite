@@ -20,9 +20,9 @@ Everything runs from `.github/workflows/ci.yml` on a merge to `main`:
    5. Moves the live build to `build.previous/` and moves the staged build into place. Starts PM2 fresh from `ecosystem.config.js` to apply the release's settings, saves the process list and checks `/api/health`.
    6. Warns if `main` has advanced. If GitHub cancelled that newer commit's waiting deploy, rerun it.
 
-If the deploy fails before any migration commits, it restores the previous commit, dependencies and build, then starts the previous app. If any migration commits or the deploy cannot confirm what was applied, it fails with the app stopped. See [Restoring a database after a failed migration](#restoring-a-database-after-a-failed-migration).
+On failure, the deploy stops the app, restores the databases changed by its migrations from the matching backups in reverse module order, then restarts the previous release with its matching build. The restore discards writes made to those databases between the migration and the rollback. If a database restore fails, the deploy leaves the app stopped. See [Restoring a database after a failed migration](#restoring-a-database-after-a-failed-migration).
 
-The server needs a `pg_dump` client at least as new as its PostgreSQL version. Run `pg_dump --version` as `ubuntu` and install `postgresql-client-18` if needed. Deploys keep the newest five dumps per module in `~/deploy-backups/`.
+The server needs `pg_dump`, `pg_restore` and `psql` at least as new as its PostgreSQL version. Run the tools with `--version` as `ubuntu` and install `postgresql-client-18` if needed. Deploys keep the newest five dumps per module in `~/deploy-backups/` and write the current deploy's backup and migration records to `manifest.json` in that directory.
 
 **Never run `npm run build` on the server.** It doesn't have the memory, and it doesn't have the dev dependencies either.
 
@@ -215,11 +215,13 @@ Compare two heap snapshots taken a few hours apart:
 
 ## Restoring a database after a failed migration
 
-Keep the site stopped while restoring the database and its matching app release. Identify the affected modules and select the dumps for the failed deploy from `~/deploy-backups/`. Run as `ubuntu` in the project directory, with the database URLs from `.env` loaded.
+If automatic recovery fails, keep the app stopped. Inspect `~/deploy-backups/manifest.json` for the failed deploy and correct the reported error before retrying. Retrying the deployment replaces that manifest, so recover the databases before starting another deploy. Run as `ubuntu` in the project directory while it still contains the failed release's restore script:
 
 ```bash
 pm2 stop personalsite
-pg_restore --clean --if-exists --no-owner -d "$AUTH_DATABASE_URL" ~/deploy-backups/<auth-file>.dump
+NODE_ENV=production npm run restore-backups -- ~/deploy-backups/manifest.json
 ```
 
-Use the affected module's connection variable and dump for each restore. When the failed migration added objects, restore into an empty replacement database to avoid keeping objects absent from the dump. After restoring the databases, revert on `main` to redeploy the matching code and build. For a manual recovery, check out the previous commit and use its build before starting PM2. If the failed deploy reached the build swap, that build is in `build.previous/`. If it failed before the swap, the previous build is still in `build/`.
+The restore replaces each affected database's `public` schema in one transaction using the pre-migration dump. An error stops recovery at that database and reports which databases were restored. Troubleshoot the failed restore before starting the previous app.
+
+After the databases are restored, revert on `main` to deploy the matching code and build. For manual recovery, check out the previous commit, reinstall its production dependencies, and use its matching build before starting PM2. If the failed deploy reached the build swap, that build is in `build.previous/`. If it failed before the swap, the previous build is still in `build/`.

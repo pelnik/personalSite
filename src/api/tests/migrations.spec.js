@@ -114,3 +114,40 @@ test('a failed backup leaves migrations pending and discards the incomplete dump
     await rm(backupDir, { recursive: true, force: true });
   }
 });
+
+test('records the backup and only the migrations that committed when a later migration fails', async () => {
+  const backupDir = await mkdtemp(path.join(os.tmpdir(), 'migration-manifest-'));
+  const manifest = path.join(backupDir, 'manifest.json');
+  const execFile = jest.fn((command, args, done) => done(null, '', ''));
+  const { initializeManifest, readManifest } = require('../migrationManifest');
+  const failing = {
+    ...moduleFixture,
+    migrations: [
+      moduleFixture.migrations[0],
+      {
+        id: '002-failure',
+        async up(db) {
+          await db.query('DROP TABLE migtest_values');
+          throw new Error('migration failed');
+        },
+      },
+    ],
+  };
+  try {
+    await initializeManifest(manifest, 'abc1234');
+    await expect(runMigrations(failing, { backupDir, label: 'abc1234', manifest, execFile }))
+      .rejects.toThrow('migration failed');
+    const [backup] = (await readdir(backupDir)).filter((file) => file.endsWith('.dump'));
+    expect(await readManifest(manifest)).toEqual({
+      sha: 'abc1234',
+      modules: [{
+        module: 'migtest',
+        envVar: 'CW_DATABASE_URL',
+        backup: path.join(backupDir, backup),
+        applied: ['001-baseline'],
+      }],
+    });
+  } finally {
+    await rm(backupDir, { recursive: true, force: true });
+  }
+});
