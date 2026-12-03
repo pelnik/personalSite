@@ -29,4 +29,11 @@ module.exports = [{
       );
     `);
   },
+}, {
+  id: '002-shared-accounts',
+  async up(db) {
+    const { findOrCreateDemoAccounts } = require('../../auth');
+    const { buildDemoData } = require('./seed');
+    await buildDemoData(await findOrCreateDemoAccounts(), db);
+  },
 }];

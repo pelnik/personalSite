@@ -6,4 +6,5 @@ module.exports = {
   getAccountByUsername: require('./db').getAccountByUsername,
   createAuthTables: require('./db').createAuthTables,
   seedAccounts: require('./db').seedAccounts,
+  findOrCreateDemoAccounts: require('./db').findOrCreateDemoAccounts,
 };
