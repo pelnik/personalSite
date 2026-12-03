@@ -206,8 +206,13 @@ jobs:
 
           stop_app() {
             local registered
+            # PM2 can print notices (e.g. "In-memory PM2 is out-of-date") on
+            # stdout before the JSON, so parse only the line holding the list.
             registered=$(pm2 jlist | node -e '
-              const processes = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+              const json = require("node:fs").readFileSync(0, "utf8")
+                .split("\n").find((line) => /^\[[{\]]/.test(line));
+              if (json === undefined) throw new Error("pm2 jlist printed no process list");
+              const processes = JSON.parse(json);
               console.log(processes.some(({ name }) => name === "personalsite") ? "yes" : "no");
             ') || return 1
             if [[ "$registered" == yes ]]; then
