@@ -1,13 +1,15 @@
+const { randomUUID } = require('node:crypto');
 const { api, auth, login, adminToken, registerUser } = require('./helpers');
 
 describe('/api/scents/users', () => {
   describe('POST /register', () => {
     it('creates a user and returns a token', async () => {
+      const username = `new-${randomUUID()}`;
       const res = await api().post('/api/scents/users/register').send({
-        username: `new-${Date.now()}`,
+        username,
         password: 'password123',
         name: 'New',
-        email: `new-${Date.now()}@example.com`,
+        email: `${username}@example.com`,
       });
 
       expect(res.status).toBe(200);
@@ -16,6 +18,24 @@ describe('/api/scents/users', () => {
         message: 'thank you for signing up',
         token: expect.any(String),
       });
+    });
+
+    it('lets a storefront account log in through shared auth', async () => {
+      const { username, password, id } = await registerUser();
+      const res = await api().post('/api/auth/login').send({ username, password });
+
+      expect(res.status).toBe(200);
+      expect(res.body.account).toMatchObject({ id, username, isAdmin: false });
+    });
+
+    it('requires an eight-character password', async () => {
+      const username = `short-${randomUUID()}`;
+      const res = await api().post('/api/scents/users/register').send({
+        username, password: 'short', name: 'Short', email: `${username}@example.com`,
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.name).toBe('PasswordLengthError');
     });
 
     it('rejects a username that already exists', async () => {
@@ -32,7 +52,7 @@ describe('/api/scents/users', () => {
 
     it('rejects an email that already exists', async () => {
       const res = await api().post('/api/scents/users/register').send({
-        username: `dup-${Date.now()}`,
+        username: `dup-${randomUUID()}`,
         password: 'whatever1',
         name: 'Dup',
         email: 'joshua@email.com',
@@ -47,7 +67,7 @@ describe('/api/scents/users', () => {
     it('logs in with a bcrypt-hashed password and returns the user', async () => {
       const res = await api()
         .post('/api/scents/users/login')
-        .send({ username: 'glamgal', password: 'iloveglam' });
+        .send({ username: 'glamgal', password: 'glamgal123' });
 
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({
@@ -63,6 +83,24 @@ describe('/api/scents/users', () => {
         },
       });
       expect(res.body.user).not.toHaveProperty('password');
+    });
+
+    it('creates a storefront profile and cart for a shared account on first login', async () => {
+      const username = `shared-${randomUUID()}`;
+      const credentials = { username, password: 'password123' };
+      const registration = await api().post('/api/auth/register').send(credentials);
+      expect(registration.status).toBe(200);
+      const res = await api().post('/api/scents/users/login').send(credentials);
+
+      expect(res.status).toBe(200);
+      expect(res.body.user).toMatchObject({
+        id: registration.body.account.id, username, name: username, email: null, is_admin: false,
+      });
+      const me = await api().get('/api/scents/users/me').set(auth(res.body.token));
+      expect(me.body.user).toEqual(res.body.user);
+      const cart = await api().get('/api/scents/cart_products').set(auth(res.body.token));
+      expect(cart.status).toBe(200);
+      expect(cart.body.cart).toMatchObject({ user_id: registration.body.account.id });
     });
 
     // #33: these used to answer {name: 'Error'} and {name: 'TypeError'}.
@@ -104,12 +142,19 @@ describe('/api/scents/users', () => {
 
       expect(res.status).toBe(400);
       expect(res.body.name).toBe('ProfileInactive');
+
+      const sharedLogin = await api().post('/api/auth/login')
+        .send({ username: user.username, password: user.password });
+      expect(sharedLogin.status).toBe(200);
+      const profile = await api().get('/api/scents/users/me').set(auth(sharedLogin.body.token));
+      expect(profile.status).toBe(400);
+      expect(profile.body.name).toBe('ProfileInactive');
     });
   });
 
   describe('GET /me', () => {
     it('returns the logged-in user', async () => {
-      const token = await login('glamgal', 'iloveglam');
+      const token = await login('glamgal');
 
       const res = await api().get('/api/scents/users/me').set(auth(token));
 
@@ -140,7 +185,7 @@ describe('/api/scents/users', () => {
     });
 
     it('refuses a non-admin', async () => {
-      const token = await login('glamgal', 'iloveglam');
+      const token = await login('glamgal');
 
       const res = await api().get('/api/scents/users').set(auth(token));
 
@@ -150,6 +195,15 @@ describe('/api/scents/users', () => {
   });
 
   describe('PATCH /:userId', () => {
+    it('rejects username changes', async () => {
+      const user = await registerUser();
+      const res = await api().patch(`/api/scents/users/${user.id}`).set(auth(user.token))
+        .send({ username: `rename-${randomUUID()}` });
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ name: 'UsernameChangeError', message: "Usernames can't be changed" });
+    });
+
     it('updates your own email', async () => {
       const user = await registerUser();
       const email = `changed-${Date.now()}@example.com`;
