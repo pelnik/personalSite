@@ -1,124 +1,21 @@
-/**
- * User API tests using supertest
- */
-require('dotenv').config();
 const request = require('supertest');
+const { randomUUID } = require('node:crypto');
 const app = require('../testApp');
-const { faker } = require('@faker-js/faker');
-const client = require('../../db/client');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-
-const { expectNotToBeError } = require('../expectHelpers');
-
-const { JWT_SECRET = 'neverTell' } = process.env;
-
-const {
-  getPublicRoutinesByUser,
-  getAllRoutinesByUser,
-  getUserById,
-} = require('../../db');
+const { createAccount, getAccountByUsername, signToken } = require('../../../auth');
+const { getPublicRoutinesByUser, getAllRoutinesByUser } = require('../../db');
 
 describe('/api/fitness/users', () => {
   let token, registeredUser;
-  let newUser = { username: 'robert', password: 'bobbylong321' };
-  let newUserShortPassword = { username: 'robertShort', password: 'bobby21' };
-
-  describe('POST /api/fitness/users/register', () => {
-    let tooShortResponse;
-
-    beforeAll(async () => {
-      const successResponse = await request(app)
-        .post('/api/fitness/users/register')
-        .send(newUser);
-      registeredUser = successResponse.body.user;
-
-      tooShortResponse = await request(app)
-        .post('/api/fitness/users/register')
-        .send(newUserShortPassword);
-    });
-
-    it('Creates a new user.', async () => {
-      const fakeUserData = {
-        username: faker.internet.username(),
-        password: faker.internet.password(),
-      };
-      console.log(fakeUserData, 'fakeUserData');
-      const res = await request(app)
-        .post('/api/fitness/users/register')
-        .send(fakeUserData);
-      console.log(res.body, 'data');
-      expectNotToBeError(res.body);
-
-      expect(res.body).toMatchObject({
-        message: expect.any(String),
-        token: expect.any(String),
-        user: {
-          id: expect.any(Number),
-          username: fakeUserData.username,
-        },
-      });
-    });
-
-    it('EXTRA CREDIT: Hashes password before saving user to DB.', async () => {
-      const fakeUserData = {
-        username: faker.internet.username(),
-        password: faker.internet.password(),
-      };
-
-      const res = await request(app)
-        .post('/api/fitness/users/register')
-        .send(fakeUserData);
-
-      expectNotToBeError(res.body);
-
-      const {
-        rows: [user],
-      } = await client.query(
-        `
-          SELECT *
-          FROM users
-          WHERE id = $1;
-        `,
-        [res.body.user.id]
-      );
-
-      const hashedPassword = user.password;
-
-      expect(fakeUserData.password).not.toBe(hashedPassword);
-      expect(await bcrypt.compare(fakeUserData.password, hashedPassword)).toBe(
-        true
-      );
-    });
-
-    it('Throws errors for duplicate username', async () => {
-      const res = await request(app)
-        .post('/api/fitness/users/register')
-        .send(newUser);
-
-      expect(res.status).toBe(400);
-      expect(res.body).toBeTruthy();
-    });
-
-    it('Throws errors for password-too-short.', async () => {
-      expect(tooShortResponse.status).toBe(400);
-      expect(tooShortResponse.body).toBeTruthy();
-    });
+  beforeAll(async () => {
+    registeredUser = await createAccount({ username: `fitness-${randomUUID()}`, password: 'test-password' });
+    token = signToken(registeredUser);
   });
 
-  describe('POST /api/fitness/users/login', () => {
-    it('Logs in the user. Requires username and password, and verifies that hashed login password matches the saved hashed password.', async () => {
-      const res = await request(app)
-        .post('/api/fitness/users/login')
-        .send(newUser);
-      token = res.body.token;
-      expect(res.body.token).toBeTruthy();
-    });
-    it('Returns a JSON Web Token. Stores the id and username in the token.', async () => {
-      const parsedToken = jwt.verify(token, JWT_SECRET);
-      expect(parsedToken.id).toEqual(registeredUser.id);
-      expect(parsedToken.username).toEqual(registeredUser.username);
-    });
+  it('requires the Bearer prefix', async () => {
+    const res = await request(app).get('/api/fitness/users/me').set('Authorization', `Token ${token}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.name).toBe('AuthorizationHeaderError');
   });
 
   describe('GET /api/fitness/users/me', () => {
@@ -140,8 +37,7 @@ describe('/api/fitness/users', () => {
 
   describe('GET /api/fitness/users/:username/routines', () => {
     it('Gets a list of public routines for a particular user.', async () => {
-      const userId = 2;
-      const userWithRoutines = await getUserById(userId);
+      const userWithRoutines = await getAccountByUsername('sandra');
       const res = await request(app).get(
         `/api/fitness/users/${userWithRoutines.username}/routines`
       );

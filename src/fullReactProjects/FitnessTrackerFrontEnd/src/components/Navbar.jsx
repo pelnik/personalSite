@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { default as Logo } from '../Media/Logo';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 
-const Navbar = ({ setToken, token }) => {
+const Navbar = ({ token }) => {
   const navigate = useNavigate();
 
   return (
@@ -36,7 +36,7 @@ const Navbar = ({ setToken, token }) => {
         </div>
       </div>
       <div id="navbarUser">
-        {token ? <NavbarUser setToken={setToken} /> : <NavbarNoUser />}
+        {token ? <NavbarUser /> : <NavbarNoUser />}
       </div>
     </div>
   );

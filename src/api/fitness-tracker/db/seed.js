@@ -1,6 +1,7 @@
 require('dotenv').config();
 const { refuseInProduction } = require('../../refuseInProduction');
 const client = require('./client');
+const authClient = require('../../auth/db').client;
 const { rebuildDB } = require('./seedData');
 
 (async () => {
@@ -11,6 +12,6 @@ const { rebuildDB } = require('./seedData');
     console.error(error);
     process.exitCode = 1;
   } finally {
-    await client.end();
+    await Promise.all([client.end(), authClient.end()]);
   }
 })();

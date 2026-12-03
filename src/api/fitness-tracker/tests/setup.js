@@ -1,4 +1,5 @@
 require('../../../../tests/support/testEnv');
+const endAuthPool = require('../../../../tests/support/endAuthPool');
 const { ensureTestDatabases } = require('../../../../tests/support/testDatabases');
 
 const setup = async () => {
@@ -7,8 +8,11 @@ const setup = async () => {
 
   const { rebuildDB } = require('../db/seedData');
   const client = require('../db/client');
-  await rebuildDB();
-  await client.end();
+  try {
+    await rebuildDB();
+  } finally {
+    await Promise.all([client.end(), endAuthPool()]);
+  }
 };
 
 module.exports = setup;
