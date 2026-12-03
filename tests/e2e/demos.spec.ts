@@ -54,14 +54,14 @@ test.describe('Fitness Tracker demo', () => {
     });
   }
 
-  // KNOWN BUG: the nav links are relative, so from /fitness/routines the
-  // Activities tab points at /fitness/routines/activities.
-  test('KNOWN BUG: nav links are relative to the current path', async ({ page }) => {
+  // The nav links are absolute, so a nested page doesn't change where they
+  // point (#18).
+  test('nav links point at the fitness pages from a nested page', async ({ page }) => {
     await page.goto('/fitness/routines');
 
     await expect(page.getByRole('link', { name: 'Activities' })).toHaveAttribute(
       'href',
-      '/fitness/routines/activities'
+      '/fitness/activities'
     );
   });
 
@@ -89,10 +89,7 @@ test.describe('Fitness Tracker demo', () => {
     // Only check that the login took effect.
     await expect(page.getByLabel('Log Out')).toBeVisible();
 
-    // The Routines tab is an absolute link; go there first so the relative
-    // My Routines link resolves correctly (see the nav link bug above).
-    await page.getByRole('link', { name: 'Routines', exact: true }).click();
-    await expect(page).toHaveURL('/fitness/');
+    // Wherever login landed, the My Routines link goes to the same page.
     await page.getByRole('link', { name: 'My Routines' }).click();
     await expect(page).toHaveURL('/fitness/my-routines');
     await expect(page.getByRole('heading', { name: 'My Routines', level: 1 })).toBeVisible();

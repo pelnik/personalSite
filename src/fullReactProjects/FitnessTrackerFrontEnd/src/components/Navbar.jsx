@@ -26,11 +26,11 @@ const Navbar = ({ setToken, token }) => {
             <h2>Routines</h2>
           </Link>
           {token ? (
-            <Link to="my-routines">
+            <Link to="/fitness/my-routines">
               <h2>My Routines</h2>
             </Link>
           ) : null}
-          <Link to="activities">
+          <Link to="/fitness/activities">
             <h2>Activities</h2>
           </Link>
         </div>
