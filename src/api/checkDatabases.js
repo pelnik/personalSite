@@ -30,4 +30,4 @@ async function checkDatabases() {
   return databases;
 }
 
-module.exports = { checkDatabases, CHECK_TIMEOUT_MS };
+module.exports = { checkDatabases, CHECK_TIMEOUT_MS, timeout };

@@ -16,8 +16,13 @@ Everything runs from `.github/workflows/ci.yml` on a merge to `main`:
    1. Deploy jobs run one at a time. A run skips deployment if the server is already on a newer commit.
    2. Downloads the tested artifact and uploads it to `build.incoming/` on EC2.
    3. Fast-forwards to the exact tested commit, loads the Node version from `.nvmrc` and installs production dependencies with `npm ci --omit=dev`. If selecting Node or installing fails, the server restores the previous commit and dependencies and keeps the live build.
-   4. Moves the live build to `build.previous/` and moves the staged build into place. Starts PM2 fresh from `ecosystem.config.js` to apply the release's settings, saves the process list and checks `/api/health`.
-   5. Warns if `main` has advanced. If GitHub cancelled that newer commit's waiting deploy, rerun it.
+   4. Checks for pending migrations. If any are pending, it stops PM2 and backs up each affected database before applying its migrations. The first deploy with migrations records the five baselines and creates any missing tables.
+   5. Moves the live build to `build.previous/` and moves the staged build into place. Starts PM2 fresh from `ecosystem.config.js` to apply the release's settings, saves the process list and checks `/api/health`.
+   6. Warns if `main` has advanced. If GitHub cancelled that newer commit's waiting deploy, rerun it.
+
+If the deploy fails before any migration commits, it restores the previous commit, dependencies and build, then starts the previous app. If any migration commits or the deploy cannot confirm what was applied, it fails with the app stopped. See [Restoring a database after a failed migration](#restoring-a-database-after-a-failed-migration).
+
+The server needs a `pg_dump` client at least as new as its PostgreSQL version. Run `pg_dump --version` as `ubuntu` and install `postgresql-client-18` if needed. Deploys keep the newest five dumps per module in `~/deploy-backups/`.
 
 **Never run `npm run build` on the server.** It doesn't have the memory, and it doesn't have the dev dependencies either.
 
@@ -60,7 +65,7 @@ Before merging the shared auth API (Part 1 of #57), create the `auth` database o
 
 Before merging Part 1 of #81, create the `cw` database on the production Postgres host and add `CW_DATABASE_URL` to `.env`. The new pool participates in `/api/health`. After Part 1 deploys, run `npm run seed:cw` to create its tables. This seed is safe to rerun and never drops history.
 
-Before merging Part 4 of #99, add the Start delay column to the production CW database. Existing profiles receive the 2-second default.
+Historical setup for Part 4 of #99. The CW baseline now adds `start_delay` when needed. This was the manual command:
 
 ```bash
 psql "$CW_DATABASE_URL" -c 'ALTER TABLE cw_profiles ADD COLUMN IF NOT EXISTS start_delay SMALLINT NOT NULL DEFAULT 2'
@@ -207,3 +212,14 @@ Compare two heap snapshots taken a few hours apart:
   source ~/.nvm/nvm.sh && cd <project folder>
   pm2 delete personalsite; pm2 start "npm run prod" --name personalsite && pm2 save
   ```
+
+## Restoring a database after a failed migration
+
+Keep the site stopped while restoring the database and its matching app release. Identify the affected modules and select the dumps for the failed deploy from `~/deploy-backups/`. Run as `ubuntu` in the project directory, with the database URLs from `.env` loaded.
+
+```bash
+pm2 stop personalsite
+pg_restore --clean --if-exists --no-owner -d "$AUTH_DATABASE_URL" ~/deploy-backups/<auth-file>.dump
+```
+
+Use the affected module's connection variable and dump for each restore. When the failed migration added objects, restore into an empty replacement database to avoid keeping objects absent from the dump. After restoring the databases, revert on `main` to redeploy the matching code and build, or check out the previous commit and restore `build.previous/` with it before starting PM2.

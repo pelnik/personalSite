@@ -18,8 +18,11 @@ const setup = async () => {
   const { dropTables, createTables } = require('../db/seed');
   const { createUser, createCategory } = require('../db');
 
+  const { stampMigrations } = require('../../migrations');
+
   await dropTables();
   await createTables();
+  await stampMigrations('scents');
 
   await createUser({
     username: 'sandra',

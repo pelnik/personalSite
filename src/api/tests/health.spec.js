@@ -1,5 +1,6 @@
 const request = require('supertest');
 const app = require('../../../tests/support/apiApp');
+const { MODULES } = require('../migrations');
 const { pools } = require('../createPool');
 const { snapshot, startMetricsLog } = require('../metrics');
 
@@ -11,7 +12,25 @@ describe('GET /api/health', () => {
     expect(res.body).toEqual({
       status: 'ok',
       databases: { auth: 'ok', cw: 'ok', juicebox: 'ok', fitness: 'ok', scents: 'ok' },
+      schemas: { auth: 'ok', cw: 'ok', juicebox: 'ok', fitness: 'ok', scents: 'ok' },
     });
+  });
+
+  it('answers 503 when a reachable database has a pending migration', async () => {
+    const { migrations } = MODULES.find(({ name }) => name === 'cw');
+    migrations.push({ id: '999-health-test' });
+    try {
+      const res = await request(app).get('/api/health');
+
+      expect(res.status).toBe(503);
+      expect(res.body).toMatchObject({
+        status: 'error',
+        databases: { cw: 'ok' },
+        schemas: { auth: 'ok', cw: 'pending', juicebox: 'ok', fitness: 'ok', scents: 'ok' },
+      });
+    } finally {
+      migrations.pop();
+    }
   });
 
   it('answers 503 when a database is unreachable', async () => {
@@ -25,6 +44,7 @@ describe('GET /api/health', () => {
     expect(res.body).toEqual({
       status: 'error',
       databases: { auth: 'ok', cw: 'ok', juicebox: 'ok', fitness: 'error', scents: 'ok' },
+      schemas: { auth: 'ok', cw: 'ok', juicebox: 'ok', fitness: 'error', scents: 'ok' },
     });
     query.mockRestore();
     consoleError.mockRestore();
@@ -44,6 +64,7 @@ describe('GET /api/health with an unresponsive database', () => {
     expect(Date.now() - started).toBeLessThan(5000);
     expect(res.status).toBe(503);
     expect(res.body.databases).toEqual({ auth: 'ok', cw: 'ok', juicebox: 'ok', fitness: 'ok', scents: 'error' });
+    expect(res.body.schemas).toEqual({ auth: 'ok', cw: 'ok', juicebox: 'ok', fitness: 'ok', scents: 'error' });
     expect(consoleError).toHaveBeenCalledWith(
       'Health check: scents database unreachable:',
       'timed out after 3000ms'

@@ -1,3 +1,4 @@
+const { stampMigrations } = require('../../migrations');
 const {
   client,
   getAllUsers,
@@ -142,6 +143,7 @@ async function rebuildDB() {
   try {
     await dropTables();
     await createTables();
+    await stampMigrations('juicebox');
     await createInitialUsers();
     await createInitialPosts();
   } catch (error) {

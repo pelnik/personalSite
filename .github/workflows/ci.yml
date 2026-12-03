@@ -175,6 +175,41 @@ jobs:
           . "$NVM_DIR/nvm.sh" --no-use
 
           PREVIOUS=$(git rev-parse HEAD)
+          SWAPPED=0
+          PENDING_BEFORE=0
+
+          health() {
+            curl -fsS --retry 10 --retry-delay 3 --retry-connrefused http://localhost/api/health
+          }
+
+          fail() {
+            if [[ "$PENDING_BEFORE" == 0 ]] || {
+              PENDING_NOW=$(node scripts/migrate.js --pending) && [[ "$PENDING_NOW" == "$PENDING_BEFORE" ]];
+            }; then
+              echo "::error::Deploy failed. Restoring $PREVIOUS."
+              pm2 stop personalsite 2>/dev/null || true
+              git reset --hard "$PREVIOUS" || true
+              nvm use || true
+              npm ci --omit=dev || true
+              rm -rf build.incoming || true
+              if [[ "$SWAPPED" == 1 ]]; then
+                rm -rf build || true
+                if [[ -d build.previous ]]; then
+                  mv build.previous build || true
+                fi
+              fi
+              pm2 delete personalsite 2>/dev/null || true
+              pm2 start ecosystem.config.js || true
+              pm2 save || true
+              health || true
+            else
+              pm2 stop personalsite 2>/dev/null || true
+              pm2 save || true
+              echo '::error::Migrations were applied or could not be verified after the deploy failed. The app is stopped. Backups are in ~/deploy-backups. See DEPLOYMENT.md, "Restoring a database after a failed migration".'
+            fi
+            exit 1
+          }
+
           git merge --ff-only "$SHA"
           if ! nvm use || ! npm ci --omit=dev; then
             git reset --hard "$PREVIOUS"
@@ -184,17 +219,26 @@ jobs:
             exit 1
           fi
 
-          rm -rf build.previous
-          if [[ -d build ]]; then
-            mv build build.previous
+          export MIGRATION_BACKUP_DIR="$HOME/deploy-backups" DEPLOY_SHA="${SHA:0:7}"
+          COUNT=$(node scripts/migrate.js --pending) || fail
+          PENDING_BEFORE=$COUNT
+          if [[ "$PENDING_BEFORE" -gt 0 ]]; then
+            pm2 stop personalsite || fail
           fi
-          mv build.incoming build
+          node scripts/migrate.js || fail
+
+          rm -rf build.previous || fail
+          if [[ -d build ]]; then
+            mv build build.previous || fail
+          fi
+          SWAPPED=1
+          mv build.incoming build || fail
 
           # A fresh start applies settings and limits from ecosystem.config.js.
           pm2 delete personalsite 2>/dev/null || true
-          pm2 start ecosystem.config.js
-          pm2 save
-          curl -fsS --retry 10 --retry-delay 3 --retry-connrefused http://localhost/api/health
+          pm2 start ecosystem.config.js || fail
+          pm2 save || fail
+          health || fail
           REMOTE
 
       - name: Warn if main has moved on

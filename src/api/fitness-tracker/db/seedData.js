@@ -1,3 +1,4 @@
+const { stampMigrations } = require('../../migrations');
 // require in the database adapter functions as you write them (createUser, createActivity...)
 const { createUser } = require('./users.js');
 const { createActivity, getAllActivities } = require('./activities.js');
@@ -245,6 +246,7 @@ async function rebuildDB() {
   try {
     await dropTables();
     await createTables();
+    await stampMigrations('fitness');
     await createInitialUsers();
     await createInitialActivities();
     await createInitialRoutines();
