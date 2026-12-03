@@ -222,4 +222,4 @@ pm2 stop personalsite
 pg_restore --clean --if-exists --no-owner -d "$AUTH_DATABASE_URL" ~/deploy-backups/<auth-file>.dump
 ```
 
-Use the affected module's connection variable and dump for each restore. When the failed migration added objects, restore into an empty replacement database to avoid keeping objects absent from the dump. After restoring the databases, revert on `main` to redeploy the matching code and build, or check out the previous commit and restore `build.previous/` with it before starting PM2.
+Use the affected module's connection variable and dump for each restore. When the failed migration added objects, restore into an empty replacement database to avoid keeping objects absent from the dump. After restoring the databases, revert on `main` to redeploy the matching code and build. For a manual recovery, check out the previous commit and use its build before starting PM2. If the failed deploy reached the build swap, that build is in `build.previous/`. If it failed before the swap, the previous build is still in `build/`.
