@@ -7,6 +7,8 @@ import '../css/site.css';
 // Loaded on demand, so the homepage doesn't download the demo apps (and the
 // MUI components they use). These import modules directly rather than through
 // the barrel, which would pull everything into one chunk.
+const AdminPage = lazy(() => import('./Admin/AdminPage'));
+const ResetPasswordPage = lazy(() => import('./Auth/ResetPasswordPage'));
 const Diagnostics = lazy(() => import('./Diagnostics/Diagnostics'));
 const Snake = lazy(() => import('./portfolio/snake/Snake'));
 const CwTrainer = lazy(() => import('./cw/CwTrainer'));
@@ -35,6 +37,8 @@ function Main() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/diagnostics" element={<Diagnostics />} />
           <Route path="/cw" element={<CwTrainer />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/reset" element={<ResetPasswordPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

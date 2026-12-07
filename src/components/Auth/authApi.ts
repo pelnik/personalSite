@@ -22,6 +22,19 @@ export const register = (username: string, password: string) => submit('register
 export const changePassword = (token: string, currentPassword: string, newPassword: string) =>
   submit('password', { currentPassword, newPassword }, token);
 
+export async function checkResetLink(token: string): Promise<string> {
+  const response = await fetch('/api/auth/reset/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message);
+  return data.username;
+}
+
+export const resetPassword = (token: string, password: string) => submit('reset', { token, password });
+
 export async function getMe(token: string): Promise<Account> {
   const response = await fetch('/api/auth/me', {
     headers: { Authorization: `Bearer ${token}` },
