@@ -61,7 +61,7 @@ export default function ServerDetails({ token }: { token: string }) {
             {Object.entries(data.env).map(([name, set]) => (
               <React.Fragment key={name}>
                 <dt>{name}</dt>
-                <dd><span aria-label={set ? 'Set' : 'Unset'}>{set ? '✓' : '✗'}</span></dd>
+                <dd><span role="img" aria-label={set ? 'Set' : 'Unset'}>{set ? '✓' : '✗'}</span></dd>
               </React.Fragment>
             ))}
           </dl>

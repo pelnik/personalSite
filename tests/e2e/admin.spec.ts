@@ -78,8 +78,8 @@ test('the Server section displays diagnostics and refreshes independently', asyn
   const server = page.getByRole('region', { name: 'Server' });
   await expect(server.getByText('fixture-server-1')).toBeVisible();
   await expect(server.getByText('AUTH_DATABASE_URL')).toBeVisible();
-  await expect(server.getByLabel('Set', { exact: true })).toHaveText('✓');
-  await expect(server.getByLabel('Unset', { exact: true })).toHaveText('✗');
+  await expect(server.getByRole('img', { name: 'Set', exact: true })).toHaveText('✓');
+  await expect(server.getByRole('img', { name: 'Unset', exact: true })).toHaveText('✗');
   await expect(server.getByRole('cell', { name: '16.11' })).toBeVisible();
   await server.getByRole('button', { name: 'Refresh' }).click();
   await expect(server.getByText('fixture-server-2')).toBeVisible();
