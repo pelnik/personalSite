@@ -66,13 +66,7 @@ Before merging the shared auth API (Part 1 of #57), create the `auth` database o
 
 Before merging Part 1 of #81, create the `cw` database on the production Postgres host and add `CW_DATABASE_URL` to `.env`. The new pool participates in `/api/health`. The deploy creates its tables (`npm run migrate`, see #88).
 
-Before merging Part 1 of #125, add the session version column to the auth database:
-
-```bash
-psql "$AUTH_DATABASE_URL" -c 'ALTER TABLE accounts ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0'
-```
-
-For an existing local database, run the same SQL via `docker compose exec db psql -U postgres auth`. Fresh dev and test schemas include the column.
+Part 1 of #125 adds the auth migration `002-token-version`. The deploy applies it before starting the release. For existing local databases, use `npm run migrate` with local database URLs.
 
 Historical setup for Part 4 of #99. The CW baseline now adds `start_delay` when needed. This was the manual command:
 
