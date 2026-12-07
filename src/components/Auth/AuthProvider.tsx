@@ -8,6 +8,7 @@ export type AuthContextValue = {
   login(username: string, password: string): Promise<void>;
   register(username: string, password: string): Promise<void>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  resetPassword(resetToken: string, password: string): Promise<void>;
   logout(): void;
 };
 
@@ -63,6 +64,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     storeSession(await authApi.changePassword(token, currentPassword, newPassword));
   }
 
+  async function resetPassword(resetToken: string, password: string) {
+    storeSession(await authApi.resetPassword(resetToken, password));
+  }
+
   return (
     <AuthContext.Provider value={{
       token,
@@ -70,6 +75,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       login: (username, password) => authenticate(authApi.login, username, password),
       register: (username, password) => authenticate(authApi.register, username, password),
       changePassword,
+      resetPassword,
       logout,
     }}>
       {children}
