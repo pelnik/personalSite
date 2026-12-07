@@ -1,4 +1,5 @@
 const express = require('express');
+const { adminDiagnostics } = require('./diagnostics');
 const { authenticate, requireAdmin } = require('../auth');
 const { listAccounts, getAccountById, createPasswordReset, signOutEverywhere } = require('../auth/db');
 
@@ -55,5 +56,7 @@ adminRouter.post('/accounts/:id/sign-out', async (req, res, next) => {
     return next(error);
   }
 });
+
+adminRouter.get('/diagnostics', adminDiagnostics);
 
 module.exports = adminRouter;

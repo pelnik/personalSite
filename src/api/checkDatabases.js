@@ -11,23 +11,30 @@ function timeout(ms) {
   });
 }
 
-async function checkDatabases() {
-  const databases = {};
-
-  await Promise.all(
+async function queryEachPool(sql) {
+  const results = await Promise.all(
     [...pools].map(async ([name, pool]) => {
       const start = performance.now();
       try {
-        await Promise.race([pool.query('SELECT 1'), timeout(CHECK_TIMEOUT_MS)]);
-        databases[name] = { status: 'ok', latencyMs: Math.round(performance.now() - start) };
+        const { rows } = await Promise.race([pool.query(sql), timeout(CHECK_TIMEOUT_MS)]);
+        return [name, { rows, latencyMs: Math.round(performance.now() - start) }];
       } catch (error) {
-        console.error(`Health check: ${name} database unreachable:`, error.message);
-        databases[name] = { status: 'error', latencyMs: null };
+        return [name, { error }];
       }
     })
   );
-
-  return databases;
+  return Object.fromEntries(results);
 }
 
-module.exports = { checkDatabases, CHECK_TIMEOUT_MS, timeout };
+async function checkDatabases() {
+  const results = await queryEachPool('SELECT 1');
+  return Object.fromEntries(Object.entries(results).map(([name, { error, latencyMs }]) => {
+    if (error) {
+      console.error(`Health check: ${name} database unreachable:`, error.message);
+      return [name, { status: 'error', latencyMs: null }];
+    }
+    return [name, { status: 'ok', latencyMs }];
+  }));
+}
+
+module.exports = { checkDatabases, queryEachPool, CHECK_TIMEOUT_MS, timeout };
