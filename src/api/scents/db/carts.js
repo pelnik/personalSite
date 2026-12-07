@@ -2,7 +2,7 @@ const client = require('./client');
 const { attachCartItems } = require('./cart_products');
 
 // Pass in just a cart-id.
-async function createNewCart({ user_id }) {
+async function createNewCart({ user_id }, db = client) {
   try {
     if (!user_id) {
       throw new Error('User Id required to create new cart');
@@ -10,7 +10,7 @@ async function createNewCart({ user_id }) {
 
     const {
       rows: [cart],
-    } = await client.query(
+    } = await db.query(
       `
         INSERT INTO carts(user_id)
         VALUES($1)

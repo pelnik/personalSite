@@ -3,60 +3,68 @@ const {
   createUser,
   getUserById,
   getAllUsers,
-  getUser,
-  getUserByUsername,
+  ensureProfile,
   updateUser,
   getUserByEmail,
 } = require("../db");
-const jwt = require("jsonwebtoken");
+const { createAccount, authenticateAccount, signToken } = require("../../auth");
 const { requireUser, requireAdminUser } = require("./utils.js");
 const usersRouter = express.Router();
+const EMAIL_EXISTS_ERROR = {
+  name: "EmailExistsError",
+  message: "A user by that email already exists",
+};
 
 // POST /api/users/register
 usersRouter.post("/register", async (req, res, next) => {
   const { username, password, name, email } = req.body;
 
-  try {
-    const _user = await getUserByUsername(username);
-    const _email = await getUserByEmail(email);
+  if (typeof username !== "string" || !username || typeof password !== "string" || !password) {
+    return next({
+      name: "MissingCredentialsError",
+      message: "Please supply both a username and password",
+    });
+  }
+  if (typeof name !== "string" || !name || name.length > 255 ||
+      typeof email !== "string" || !email || email.length > 255) {
+    return next({
+      name: "MissingProfileFieldsError",
+      message: "Please supply a name and email of up to 255 characters",
+    });
+  }
+  if (password.length < 8) {
+    return next({
+      name: "PasswordLengthError",
+      message: "Password has to be at least 8 characters",
+    });
+  }
 
-    if (_user) {
+  try {
+    if (await getUserByEmail(email)) {
+      return next(EMAIL_EXISTS_ERROR);
+    }
+
+    const account = await createAccount({ username, password });
+    if (!account) {
       return next({
         name: "UserExistsError",
         message: "A user by that username already exists",
       });
-    } else if (_email) {
-      return next({
-        name: "EmailExistsError",
-        message: "A user by that email already exists",
-      });
     }
-
-    const user = await createUser({
-      username,
-      password,
-      name,
-      email,
-    });
-
-    const token = jwt.sign(
-      {
-        id: user.id,
-        username,
-      },
-      process.env.JWT_SECRET,
-      {
-        expiresIn: "1w",
-      }
-    );
+    const profile = await createUser({ id: account.id, username, name, email });
+    if (!profile) await updateUser({ id: account.id, name, email });
 
     res.send({
       success: true,
       message: "thank you for signing up",
-      token,
+      token: signToken(account),
     });
-  } catch ({ name, message }) {
-    next({ name, message });
+  } catch (error) {
+    if (error.code === "23505" && error.constraint === "users_email_key") {
+      return next(EMAIL_EXISTS_ERROR);
+    }
+    const { name, message } = error;
+    return next({ name, message });
   }
 });
 
@@ -72,36 +80,30 @@ usersRouter.post("/login", async (req, res, next) => {
   }
 
   try {
-    const user = await getUser({ username, password });
-
-      if (!user) {
-      next({
+    const account = await authenticateAccount({ username, password });
+    if (!account) {
+      return next({
         name: "IncorrectCredentialsError",
         message: "Username or password is incorrect",
       });
     }
-      else if (!user.is_active) {
-        next({
-          name: "ProfileInactive",
-          message: "Your profile in no longer active",
-        });
-    } 
-      else {
-      const jwt = require("jsonwebtoken");
-      const token = jwt.sign(
-        { id: user.id, username: user.username },
-        process.env.JWT_SECRET
-      );
-      res.send({
-        success: true,
-        message: "you're logged in!",
-        token: token,
-        user: user,
+
+    const user = await ensureProfile(account);
+    if (!user.is_active) {
+      return next({
+        name: "ProfileInactive",
+        message: "Your profile is no longer active",
       });
     }
-  } catch (error) {
-    console.log(error);
-    next(error);
+
+    res.send({
+      success: true,
+      message: "you're logged in!",
+      token: signToken(account),
+      user,
+    });
+  } catch ({ name, message }) {
+    next({ name, message });
   }
 });
 
@@ -132,29 +134,25 @@ usersRouter.get("/", requireAdminUser, async (req, res, next) => {
 // PATCH /api/users/:userId * update user info
 usersRouter.patch("/:userId", requireUser, async (req, res, next) => {
   const { userId } = req.params;
-  const { username, email } = req.body;
+  const { email } = req.body;
 
   const updateFields = {};
 
-  if (username) {
-    updateFields.username = username;
+  if (Object.hasOwn(req.body, "username")) {
+    return next({
+      name: "UsernameChangeError",
+      message: "Usernames can't be changed",
+    });
   }
   if (email) {
     updateFields.email = email;
   }
 
   try {
-    const _username = await getUserByUsername(username);
     const _email = await getUserByEmail(email);
     const _userId = await getUserById(userId);
 
-    if (_username) {
-      res.status(401);
-      next({
-        message: "A user with this username already exist",
-        name: "UsernameAlreadyExist",
-      });
-    } else if (_email) {
+    if (_email) {
       res.status(401);
       next({
         message: "A user with this email already exist",

@@ -125,7 +125,7 @@ describe('/api/scents/products', () => {
     });
 
     it('refuses a non-admin', async () => {
-      const token = await login('glamgal', 'iloveglam');
+      const token = await login('glamgal');
 
       const res = await api()
         .post('/api/scents/products')

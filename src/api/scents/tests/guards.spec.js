@@ -20,7 +20,7 @@ describe('scents stops after the first error', () => {
   });
 
   it('requireAdminUser for a non-admin', async () => {
-    const token = await login('glamgal', 'iloveglam');
+    const token = await login('glamgal');
 
     const res = await api().get('/api/scents/users').set(auth(token));
     await settle();

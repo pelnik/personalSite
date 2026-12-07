@@ -13,7 +13,8 @@ if (require.main === module) {
 }
 
 const { stampMigrations } = require('../../migrations');
-const NUMBER_OF_FAKE_USERS = 100;
+const { createAuthTables, seedAccounts } = require('../../auth');
+const authClient = require('../../auth/db').client;
 const NUMBER_OF_FAKE_PRODUCTS = 100;
 const MAX_NUMBER_OF_CART_PRODUCTS = 5;
 
@@ -59,10 +60,9 @@ async function createTables() {
     console.log('CREATING ALL TABLES');
     await client.query(`
       CREATE TABLE users(
-        id SERIAL PRIMARY KEY,
+        id INTEGER PRIMARY KEY,
         username VARCHAR(255) UNIQUE NOT NULL,
-        password VARCHAR(255) NOT NULL,
-        email VARCHAR(255) UNIQUE NOT NULL,
+        email VARCHAR(255) UNIQUE,
         name VARCHAR(255) NOT NULL,
         is_admin BOOLEAN NOT NULL DEFAULT false,
         is_active BOOLEAN NOT NULL DEFAULT true
@@ -121,68 +121,27 @@ async function createTables() {
 }
 
 async function createInitialUsers() {
-  try {
-    console.log('Creating Users');
-    await createUser({
-      username: 'sandra',
-      password: 'sandra123',
-      name: 'sandra',
-      email: 'sandra@email.com',
-      is_admin: 'true',
-    });
-
-    await createUser({
-      username: 'albert',
-      password: 'bertie99',
-      name: 'Albert',
-      email: 'albert@email.com',
-      is_admin: 'true',
-    });
-
-    await createUser({
-      username: 'glamgal',
-      password: 'iloveglam',
-      name: 'Joshua',
-      email: 'joshua@email.com',
-    });
-
-    const user_promises = [];
-
-    for (let i = 0; i < NUMBER_OF_FAKE_USERS - 3; i += 1) {
-      const fakeFirstName = faker.person.firstName();
-      const fakeLastName = faker.person.lastName();
-
-      const is_admin = faker.number.int(100) < 5;
-
-      user_promises.push(
-        createUser({
-          name: faker.person.fullName({
-            firstName: fakeFirstName,
-            lastName: fakeLastName,
-          }),
-          username: faker.internet.userName({
-            firstName: fakeFirstName,
-            lastName: fakeLastName,
-          }),
-          password: 'fakeUser123',
-          email: faker.internet.email({
-            firstName: fakeFirstName,
-            lastName: fakeLastName,
-          }),
-          is_admin,
-        })
-      );
-    }
-
-    const allPromises = await Promise.all(user_promises);
-
-    console.log('user promises', allPromises[30]);
-
-    console.log('Finished creating users');
-  } catch (error) {
-    console.error('ERROR creating initial users');
-    throw error;
-  }
+  await createAuthTables();
+  const { sandra, albert, glamgal } = await seedAccounts();
+  await createUser({
+    id: sandra.id,
+    username: sandra.username,
+    name: 'sandra',
+    email: 'sandra@email.com',
+    is_admin: true,
+  });
+  await createUser({
+    id: albert.id,
+    username: albert.username,
+    name: 'Albert',
+    email: 'albert@email.com',
+  });
+  await createUser({
+    id: glamgal.id,
+    username: glamgal.username,
+    name: 'Joshua',
+    email: 'joshua@email.com',
+  });
 }
 
 async function createInitialCategories() {
@@ -1218,12 +1177,12 @@ async function rebuildDB() {
     console.log('rebuilding DB');
     await dropTables();
     await createTables();
-    await stampMigrations('scents');
     await createInitialUsers();
     await createInitialCategories();
     await archiveProducts();
     await createInitialProducts();
     await createInitialCartProducts();
+    await stampMigrations('scents');
     console.log('Finished rebuilding DB');
   } catch (error) {
     console.log('Error rebuilding DB');
@@ -1239,7 +1198,7 @@ if (require.main === module) {
       console.error(error);
       process.exitCode = 1;
     } finally {
-      await client.end();
+      await Promise.all([client.end(), authClient.end()]);
     }
   })();
 }

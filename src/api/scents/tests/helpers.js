@@ -1,18 +1,16 @@
 const request = require('supertest');
 const crypto = require('crypto');
 const app = require('../../../../tests/support/apiApp');
+const { getAccountByUsername, signToken } = require('../../auth');
 
 const api = () => request(app);
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
-async function login(username, password) {
-  const res = await api()
-    .post('/api/scents/users/login')
-    .send({ username, password });
-  return res.body.token;
+async function login(username) {
+  return signToken(await getAccountByUsername(username));
 }
 
-const adminToken = () => login('sandra', 'sandra123');
+const adminToken = () => login('sandra');
 
 // Registers a brand-new user (who gets an empty active cart), so tests that
 // mutate data never touch the fixtures.
@@ -25,10 +23,9 @@ async function registerUser() {
     email: `${id}@example.com`,
   };
   const res = await api().post('/api/scents/users/register').send(user);
-  const { id: userId } = JSON.parse(
-    Buffer.from(res.body.token.split('.')[1], 'base64url').toString()
-  );
-  return { ...user, id: userId, token: res.body.token };
+  if (res.status !== 200) throw new Error(`Scents registration failed: ${res.body.name}`);
+  const account = await getAccountByUsername(user.username);
+  return { ...user, id: account.id, token: res.body.token };
 }
 
 module.exports = { api, auth, login, adminToken, registerUser };
