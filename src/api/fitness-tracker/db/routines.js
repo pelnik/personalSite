@@ -8,11 +8,11 @@ const client = require('./client');
 
 // create and returns the new routine
 // ** this function needs to be completed first because other tests rely on it.
-async function createRoutine({ creatorId, isPublic, name, goal }) {
+async function createRoutine({ creatorId, isPublic, name, goal }, db = client) {
   try {
     const {
       rows: [routine],
-    } = await client.query(
+    } = await db.query(
       `
       INSERT INTO routines ("creatorId", "isPublic", name, goal)
       VALUES($1, $2, $3, $4)

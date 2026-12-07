@@ -4,11 +4,11 @@
 require('dotenv').config();
 const request = require('supertest');
 const app = require('../testApp');
+const { createFakeUserWithToken } = require('../helpers');
 
 const {
   addActivityToRoutine,
   createActivity,
-  createUser,
   createRoutine,
   getPublicRoutinesByActivity,
   getAllPublicRoutines,
@@ -19,10 +19,7 @@ describe('/api/fitness/activities', () => {
   let thisActivityAlreadyExists;
   let token;
 
-  const userToCreate = {
-    username: 'Vertigo',
-    password: 'LookIntoTheEyes',
-  };
+  const userToCreate = 'Vertigo';
 
   const routineToCreate = {
     creatorId: 0,
@@ -50,14 +47,10 @@ describe('/api/fitness/activities', () => {
 
   beforeAll(async () => {
     // creates a user
-    const newUser = await createUser(userToCreate);
+    const { fakeUser: newUser, token: userToken } = await createFakeUserWithToken(userToCreate);
     routineToCreate.creatorId = newUser.id;
 
-    // login as the user to generate a token
-    const loginRes = await request(app)
-      .post('/api/fitness/users/login')
-      .send(userToCreate);
-    token = loginRes.body.token;
+    token = userToken;
 
     // creates an activity
     const newActivity = await createActivity(activityToCreate);
@@ -100,7 +93,8 @@ describe('/api/fitness/activities', () => {
     });
 
     it('Get a list of all public routines which feature that activity', async () => {
-      const [testRoutine] = await getAllPublicRoutines();
+      const routines = await getAllPublicRoutines();
+      const testRoutine = routines.find((routine) => routine.name === routineToCreate.name);
       const [testActivity] = testRoutine.activities;
       const res = await request(app).get(
         `/api/fitness/activities/${testActivity.id}/routines`

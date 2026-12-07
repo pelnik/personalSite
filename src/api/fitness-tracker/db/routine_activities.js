@@ -9,11 +9,11 @@ async function addActivityToRoutine({
   activityId,
   count,
   duration,
-}) {
+}, db = client) {
   try {
     const {
       rows: [routine_activity],
-    } = await client.query(
+    } = await db.query(
       `
       INSERT INTO routine_activities("routineId", "activityId", count, duration)
       VALUES($1, $2, $3, $4)

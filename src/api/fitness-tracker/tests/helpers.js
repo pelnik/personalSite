@@ -1,43 +1,24 @@
 const { faker } = require('@faker-js/faker');
 const {
-  createUser,
+  ensureProfile,
   createRoutine,
   createActivity,
   addActivityToRoutine,
 } = require('../db');
-const jwt = require('jsonwebtoken');
-const { JWT_SECRET = 'neverTell' } = process.env;
-// This contains helper functions which create fake entries in the database
-// for the tests.
+const { createAccount, signToken } = require('../../auth');
 
-const createFakeUser = async (username = faker.string.uuid()) => {
-  const fakeUserData = {
-    username,
+const createFakeUserWithToken = async (name = 'fitness-test') => {
+  const account = await createAccount({
+    username: `${name}-${faker.string.uuid()}`,
     password: faker.internet.password(),
-  };
-
-  console.log('helpers.js fakeUserData', fakeUserData);
-
-  const user = await createUser(fakeUserData);
-  if (!user) {
-    throw new Error("createUser didn't return a user");
-  }
-  return user;
+  });
+  const fakeUser = await ensureProfile(account);
+  return { fakeUser, token: signToken(account) };
 };
 
-const createFakeUserWithToken = async (username) => {
-  const fakeUser = await createFakeUser(username);
-
-  const token = jwt.sign(
-    { id: fakeUser.id, username: fakeUser.username },
-    JWT_SECRET,
-    { expiresIn: '1w' }
-  );
-
-  return {
-    fakeUser,
-    token,
-  };
+const createFakeUser = async (name) => {
+  const { fakeUser } = await createFakeUserWithToken(name);
+  return fakeUser;
 };
 
 const createFakeUserWithRoutines = async (username, numRoutines = 1) => {

@@ -40,7 +40,7 @@ const SHOTS: Shot[] = [
   { name: 'juicebox-login', path: '/login?next=/juicebox', heading: 'Log in' },
   { name: 'fitness-routines', path: '/fitness', heading: 'Name: Chest Day' },
   { name: 'fitness-activities', path: '/fitness/activities' },
-  { name: 'fitness-login', path: '/fitness/users/login', heading: 'Login' },
+  { name: 'fitness-login', path: '/fitness/users/login', heading: 'Log in' },
   { name: 'stranger', path: '/stranger', heading: "Stranger's Things" },
   { name: 'legacy-zoo-clicker', path: '/portfolio/ZooClicker/index.html' },
   { name: 'legacy-deuces-wild', path: '/portfolio/DeucesWild/index.html' },

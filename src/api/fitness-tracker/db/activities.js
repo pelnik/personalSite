@@ -6,11 +6,11 @@ const client = require('./client');
 
 // create and returns the new activity
 // ** this function needs to be completed first because other tests rely on it.
-async function createActivity({ name, description }) {
+async function createActivity({ name, description }, db = client) {
   try {
     const {
       rows: [activity],
-    } = await client.query(
+    } = await db.query(
       `
       INSERT INTO activities(name, description)
       VALUES($1, $2)

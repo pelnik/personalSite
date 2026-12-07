@@ -4,12 +4,12 @@
 require('dotenv').config();
 const request = require('supertest');
 const app = require('../testApp');
+const { createFakeUserWithToken } = require('../helpers');
 
 const {
   addActivityToRoutine,
   createActivity,
   createRoutine,
-  createUser,
   getAllPublicRoutines,
   getRoutineById,
   getAllRoutinesByUser,
@@ -17,12 +17,9 @@ const {
 
 describe('/api/fitness/routines', () => {
   let theUserNeedsToBeLoggedInError;
-  let token;
+  let token, primaryUser;
 
-  const userToCreate = {
-    username: 'Miranda',
-    password: 'Firefly',
-  };
+  const userToCreate = 'Miranda';
 
   const routineToCreate = {
     creatorId: 0,
@@ -46,14 +43,11 @@ describe('/api/fitness/routines', () => {
   beforeAll(async () => {
     try {
       // creates a user
-      const newUser = await createUser(userToCreate);
+      const { fakeUser: newUser, token: userToken } = await createFakeUserWithToken(userToCreate);
       routineToCreate.creatorId = newUser.id;
+      primaryUser = newUser;
 
-      // login as the user to generate a token
-      const loginRes = await request(app)
-        .post('/api/fitness/users/login')
-        .send(userToCreate);
-      token = loginRes.body.token;
+      token = userToken;
 
       // creates an activity
       const newActivity = await createActivity(activityToCreate);
@@ -177,19 +171,9 @@ describe('/api/fitness/routines', () => {
     beforeAll(async () => {
       try {
         // creating a second user
-        const secondUserData = {
-          username: 'Mal',
-          password: 'Serenity',
-        };
-        const secondUser = await createUser(secondUserData);
-        let secondUserToken;
-
-        const loginRes = await request(app)
-          .post('/api/fitness/users/login')
-          .send(secondUserData);
-
-        // getting the token for the second user
-        secondUserToken = loginRes.body.token;
+        const secondUserData = 'Mal';
+        const { fakeUser: secondUser, token: secondUserToken } =
+          await createFakeUserWithToken(secondUserData);
 
         const newRoutineToCreate = {
           creatorId: secondUser.id,
@@ -274,19 +258,9 @@ describe('/api/fitness/routines', () => {
     beforeAll(async () => {
       try {
         // creating a second user
-        const secondUserData = {
-          username: 'Jane',
-          password: 'Vera',
-        };
-        const secondUser = await createUser(secondUserData);
-        let secondUserToken;
-
-        const loginRes = await request(app)
-          .post('/api/fitness/users/login')
-          .send(secondUserData);
-
-        // getting the token for the second user
-        secondUserToken = loginRes.body.token;
+        const secondUserData = 'Jane';
+        const { fakeUser: secondUser, token: secondUserToken } =
+          await createFakeUserWithToken(secondUserData);
 
         const newRoutineToCreate = {
           creatorId: secondUser.id,
@@ -355,7 +329,7 @@ describe('/api/fitness/routines', () => {
     beforeAll(async () => {
       try {
         // get the user info
-        const currentUserRoutines = await getAllRoutinesByUser(userToCreate);
+        const currentUserRoutines = await getAllRoutinesByUser(primaryUser);
         firstUserRoutine = currentUserRoutines[0];
 
         // create an activity data
@@ -404,7 +378,7 @@ describe('/api/fitness/routines', () => {
     });
 
     it('Attaches a single activity to a routine.', async () => {
-      const currentUserRoutines = await getAllRoutinesByUser(userToCreate);
+      const currentUserRoutines = await getAllRoutinesByUser(primaryUser);
       const firstUserRoutine = currentUserRoutines[0];
 
       const newActivityToCreate = {

@@ -1,8 +1,6 @@
 export { default as FitnessMain } from './Main';
 export { default as Homepage } from './Homepage';
 export { default as Navbar } from './Navbar';
-export { default as Register } from './Register';
-export { default as Login } from './Login';
 export { default as NavbarUser } from './NavbarUser';
 export { default as NavbarNoUser } from './NavbarNoUser';
 export { default as Routines } from './Routines';
