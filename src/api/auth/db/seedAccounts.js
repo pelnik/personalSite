@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const client = require('./client');
-const { createAccount, getAccountByUsername } = require('./accounts');
+const { createAccount, getAccountByUsername, publicAccount } = require('./accounts');
 
 const SEED_ACCOUNTS = [
   { username: 'albert', password: 'bertie99' },
@@ -33,7 +33,7 @@ async function findOrCreateDemoAccounts() {
       // If another caller registered this username, use the account it created.
       account ??= await getAccountByUsername(username);
     }
-    accounts[username] = account;
+    accounts[username] = publicAccount(account);
   }
   return accounts;
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SiteContentContainer } from '..';
 import { useAuth } from '.';
+import ChangePasswordForm from './ChangePasswordForm';
 
 export default function LoginPage() {
   const { account, login, register, logout } = useAuth();
@@ -38,6 +39,7 @@ export default function LoginPage() {
           <>
             <p>Logged in as {account.username}</p>
             <button type="button" onClick={logout}>Log out</button>
+            <ChangePasswordForm />
           </>
         ) : (
           <>
