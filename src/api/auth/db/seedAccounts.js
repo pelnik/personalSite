@@ -1,5 +1,7 @@
+const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const client = require('./client');
+const { createAccount, getAccountByUsername } = require('./accounts');
 
 const SEED_ACCOUNTS = [
   { username: 'albert', password: 'bertie99' },
@@ -22,4 +24,18 @@ async function seedAccounts() {
   return accounts;
 }
 
-module.exports = { SEED_ACCOUNTS, seedAccounts };
+async function findOrCreateDemoAccounts() {
+  const accounts = {};
+  for (const { username } of SEED_ACCOUNTS) {
+    let account = await getAccountByUsername(username);
+    if (!account) {
+      account = await createAccount({ username, password: crypto.randomBytes(24).toString('base64url') });
+      // If another caller registered this username, use the account it created.
+      account ??= await getAccountByUsername(username);
+    }
+    accounts[username] = account;
+  }
+  return accounts;
+}
+
+module.exports = { SEED_ACCOUNTS, seedAccounts, findOrCreateDemoAccounts };

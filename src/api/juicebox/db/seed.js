@@ -1,41 +1,30 @@
-const { refuseInProduction } = require('../../refuseInProduction');
+const { client, createUser, createPost } = require('./index');
+const { createAuthTables, seedAccounts } = require('../../auth');
+const authClient = require('../../auth/db').client;
 const { stampMigrations } = require('../../migrations');
-const {
-  client,
-  getAllUsers,
-  createUser,
-  updateUser,
-  createPost,
-  updatePost,
-  getAllPosts,
-  getUserById,
-  createTags,
-  addTagsToPost,
-  getPostsByTagName,
-} = require('./index');
+const { refuseInProduction } = require('../../refuseInProduction');
 
-async function createInitialUsers() {
+async function createInitialUsers(accounts, db) {
   try {
     console.log('Starting to create users...');
-    const albert = await createUser({
+    await createUser({
+      id: accounts.albert.id,
       username: 'albert',
-      password: 'bertie99',
       name: 'Albert',
       location: 'New Orleans',
-    });
-    const sandra = await createUser({
+    }, db);
+    await createUser({
+      id: accounts.sandra.id,
       username: 'sandra',
-      password: '2sandy4me',
       name: 'Sandra',
       location: 'NYC',
-    });
-    const glamgal = await createUser({
+    }, db);
+    await createUser({
+      id: accounts.glamgal.id,
       username: 'glamgal',
-      password: 'soglam',
       name: 'Chelsea',
       location: 'LA',
-    });
-    console.log(albert);
+    }, db);
     console.log('Finished creating users!');
   } catch (error) {
     console.error('Error creating users!');
@@ -43,11 +32,11 @@ async function createInitialUsers() {
   }
 }
 
-async function dropTables() {
+async function dropTables(db) {
   try {
     console.log('Starting to drop tables...');
 
-    await client.query(`
+    await db.query(`
      DROP TABLE IF EXISTS post_tags;
      DROP TABLE IF EXISTS tags;
      DROP TABLE IF EXISTS posts;
@@ -61,22 +50,23 @@ async function dropTables() {
   }
 }
 
-async function createTables() {
+// Migration 002-shared-accounts uses this schema. Before changing it for a
+// later seed, preserve the original DDL for 002 so migration replay still works.
+async function createTables(db) {
   try {
     console.log('Starting to build tables...');
 
-    await client.query(`
+    await db.query(`
       CREATE TABLE users (
-        id SERIAL PRIMARY KEY,
+        id INTEGER PRIMARY KEY,
         username varchar(255) UNIQUE NOT NULL,
-        password varchar(255) NOT NULL,
         name VARCHAR(255) NOT NULL,
-        location VARCHAR(255) NOT NULL,
+        location VARCHAR(255) NOT NULL DEFAULT '',
         active BOOLEAN DEFAULT true
       );
     `);
 
-    await client.query(`
+    await db.query(`
     CREATE TABLE posts (
       id SERIAL PRIMARY KEY,
       "authorId" INTEGER REFERENCES users(id) NOT NULL,
@@ -86,13 +76,13 @@ async function createTables() {
     );
   `);
 
-    await client.query(`
+    await db.query(`
    CREATE TABLE tags(
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) UNIQUE NOT NULL
    )`);
 
-    await client.query(`
+    await db.query(`
    CREATE TABLE post_tags(
     "postId" INTEGER REFERENCES posts(id),
     "tagId" INTEGER REFERENCES tags(id),
@@ -106,9 +96,9 @@ async function createTables() {
   }
 }
 
-async function createInitialPosts() {
+async function createInitialPosts(accounts, db) {
   try {
-    const [albert, sandra, glamgal] = await getAllUsers();
+    const { albert, sandra, glamgal } = accounts;
 
     console.log('Starting to create posts...');
     await createPost({
@@ -117,21 +107,21 @@ async function createInitialPosts() {
       content:
         'This is my first post. I hope I love writing blogs as much as I love writing them.',
       tags: ['#happy', '#youcandoanything'],
-    });
+    }, db);
 
     await createPost({
       authorId: sandra.id,
       title: 'Second Post',
       content: 'Hey there. I love dogs and kittens.',
       tags: ['#happy', '#worst-day-ever'],
-    });
+    }, db);
 
     await createPost({
       authorId: glamgal.id,
       title: 'Third Post',
       content: 'Hi. I love makeup!!',
       tags: ['#happy', '#youcandoanything', '#canmandoeverything'],
-    });
+    }, db);
 
     console.log('Finished creating posts!');
   } catch (error) {
@@ -140,88 +130,18 @@ async function createInitialPosts() {
   }
 }
 
+async function buildDemoData(accounts, db = client) {
+  await dropTables(db);
+  await createTables(db);
+  await createInitialUsers(accounts, db);
+  await createInitialPosts(accounts, db);
+}
+
 async function rebuildDB() {
-  try {
-    await dropTables();
-    await createTables();
-    await stampMigrations('juicebox');
-    await createInitialUsers();
-    await createInitialPosts();
-  } catch (error) {
-    console.log('Error during rebuildDB');
-    throw error;
-  }
-}
-
-async function createInitialTags() {
-  try {
-    console.log('Starting to create tags...');
-
-    const [happy, sad, inspo, catman] = await createTags([
-      '#happy',
-      '#worst-day-ever',
-      '#youcandoanything',
-      '#catmandoeverything',
-    ]);
-
-    const [postOne, postTwo, postThree] = await getAllPosts();
-
-    await addTagsToPost(postOne.id, [happy, inspo]);
-    await addTagsToPost(postTwo.id, [sad, inspo]);
-    await addTagsToPost(postThree.id, [happy, catman, inspo]);
-
-    console.log('Finished creating tags!');
-  } catch (error) {
-    console.log('Error creating tags!');
-    throw error;
-  }
-}
-
-async function testDB() {
-  try {
-    console.log('Starting to test database...');
-
-    console.log('Calling getAllUsers');
-    const users = await getAllUsers();
-    console.log('Result:', users);
-
-    console.log('Calling updateUser on users[0]');
-    const updateUserResult = await updateUser(users[0].id, {
-      name: 'Newname Sogood',
-      location: 'Lesterville, KY',
-    });
-    console.log('Result:', updateUserResult);
-
-    console.log('Calling getAllPosts');
-    const posts = await getAllPosts();
-    console.log('Result:', posts);
-
-    console.log('Calling updatePost on posts[0]');
-    const updatePostResult = await updatePost(posts[0].id, {
-      title: 'New Title',
-      content: 'Updated Content',
-    });
-    console.log('Result:', updatePostResult);
-
-    console.log('Calling getUserById with 1');
-    const albert = await getUserById(1);
-    console.log('Result:', albert);
-
-    console.log('Calling updatePost on posts[1], only updating tags');
-    const updatePostTagsResult = await updatePost(posts[1].id, {
-      tags: ['#youcandoanything', '#redfish', '#bluefish'],
-    });
-    console.log('result:', updatePostTagsResult);
-
-    console.log('Calling getPostsByTagName with #happy');
-    const postsWithHappy = await getPostsByTagName('#happy');
-    console.log('Result:', postsWithHappy);
-
-    console.log('Finished database tests!');
-  } catch (error) {
-    console.error('Error testing database!');
-    throw error;
-  }
+  await createAuthTables();
+  const accounts = await seedAccounts();
+  await buildDemoData(accounts);
+  await stampMigrations('juicebox');
 }
 
 if (require.main === module) {
@@ -229,14 +149,13 @@ if (require.main === module) {
     try {
       refuseInProduction('seed:juicebox');
       await rebuildDB();
-      await testDB();
     } catch (error) {
       console.error(error);
       process.exitCode = 1;
     } finally {
-      await client.end();
+      await Promise.all([client.end(), authClient.end()]);
     }
   })();
 }
 
-module.exports = { rebuildDB };
+module.exports = { buildDemoData, rebuildDB };
