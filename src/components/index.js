@@ -1,6 +1,7 @@
 export { default as Main } from './Main';
 export { default as Home } from './Home/Home';
 export { default as SiteHeader } from './SiteHeader';
+export { default as SiteMenu } from './SiteMenu';
 export { default as SiteFooter } from './SiteFooter';
 export { default as SiteContentContainer } from './SiteContentContainer';
 export { default as HomeContent } from './Home/HomeContent';

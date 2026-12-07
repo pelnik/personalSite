@@ -1,9 +1,7 @@
 import { test, expect } from './fixtures';
 
-test('the footer opens diagnostics and shows the live snapshot', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Diagnostics' }).click();
-  await expect(page).toHaveURL('/diagnostics');
+test('diagnostics shows the live snapshot', async ({ page }) => {
+  await page.goto('/diagnostics');
   await expect(page.getByRole('heading', { name: 'Diagnostics', exact: true })).toBeVisible();
 
   const status = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Status' }) });

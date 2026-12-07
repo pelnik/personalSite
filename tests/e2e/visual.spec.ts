@@ -98,3 +98,12 @@ test('cw-showcase', async ({ page }) => {
   await heading.evaluate((element) => element.scrollIntoView({ block: 'start' }));
   await expect(page).toHaveScreenshot('cw-showcase.png');
 });
+
+test('menu-open', async ({ page }) => {
+  await page.goto('/about');
+  await waitUntilSettled(page);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.getByRole('navigation', { name: 'Site' })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page).toHaveScreenshot('menu-open.png');
+});

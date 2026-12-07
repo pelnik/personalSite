@@ -19,9 +19,19 @@ test('site login survives reload and logs out', async ({ page }) => {
   await expect(page.getByLabel('Username')).toBeVisible();
 });
 
-test('site header has no login control', async ({ page }) => {
+test('site menu shows Log in when signed out and Account when signed in', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#right-navbar')).toHaveText('About');
+  const menuButton = page.getByRole('button', { name: 'Menu' });
+  const menu = page.getByRole('navigation', { name: 'Site' });
+  await menuButton.click();
+  await expect(menu.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2F');
+  await menu.getByRole('link', { name: 'Log in' }).click();
+  await logIn(page);
+  await expect(page).toHaveURL('/');
+  await page.goto('/about');
+  await menuButton.click();
+  await expect(menu.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/login');
+  await expect(menu.getByRole('link', { name: 'Log in' })).toHaveCount(0);
 });
 
 test('wrong password shows an inline error', async ({ page, allowErrors }) => {

@@ -156,6 +156,58 @@ test.describe('main site', () => {
   });
 });
 
+test.describe('site menu', () => {
+  test('lists sections and closes after navigating to Diagnostics', async ({ page }) => {
+    await page.goto('/');
+    const button = page.getByRole('button', { name: 'Menu' });
+    const panel = page.locator('#site-menu-panel');
+
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator('#right-navbar').getByRole('link', { name: 'About' })).toBeVisible();
+    await expect(page.locator('#footer-parent').getByRole('link', { name: 'Diagnostics' })).toHaveCount(0);
+
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel.getByRole('link')).toHaveText(['Home', 'About', 'Diagnostics', 'Log in']);
+    await expect(panel.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    await panel.getByRole('link', { name: 'Diagnostics' }).click();
+    await expect(page).toHaveURL('/diagnostics');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel).toHaveCount(0);
+  });
+
+  test('opens by keyboard and Escape closes it and focuses the button', async ({ page }) => {
+    await page.goto('/about');
+    const button = page.getByRole('button', { name: 'Menu' });
+    await page.locator('#right-navbar').getByRole('link', { name: 'About' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Home', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button).toBeFocused();
+  });
+
+  test('clicking outside closes the menu', async ({ page }) => {
+    await page.goto('/about');
+    const button = page.getByRole('button', { name: 'Menu' });
+    await button.click();
+    await page.getByRole('heading', { name: 'Links' }).click();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('fits in a 360px viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/about');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const panel = page.getByRole('navigation', { name: 'Site' });
+    await expect(panel).toBeInViewport({ ratio: 1 });
+  });
+});
+
 test.describe('legacy static pages', () => {
   for (const path of [
     '/portfolio/ZooClicker/index.html',
