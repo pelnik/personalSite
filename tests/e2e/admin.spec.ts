@@ -54,3 +54,33 @@ test('invalid reset links show an error and no form', async ({ page, allowErrors
   await expect(page.getByRole('alert')).toHaveText('This reset link is invalid or has expired.');
   await expect(page.getByLabel('New password')).toHaveCount(0);
 });
+
+test('the Server section displays diagnostics and refreshes independently', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/api/admin/diagnostics', async (route) => {
+    requests += 1;
+    await route.fulfill({
+      json: {
+        hostname: `fixture-server-${requests}`,
+        networkAddresses: [{ interface: 'eth0', family: 'IPv4', address: '192.0.2.1' }],
+        pm2: { id: 0, restarts: 2 },
+        nodeEnv: 'production',
+        env: { AUTH_DATABASE_URL: true, ADMIN_TOKEN: false },
+        databasePools: { auth: { total: 2, idle: 1, waiting: 0 } },
+        activeResources: 5,
+        postgresVersions: { auth: '16.11' },
+      },
+    });
+  });
+  await login(page, 'e2e-admin', 'adminpass1');
+  await page.goto('/admin');
+
+  const server = page.getByRole('region', { name: 'Server' });
+  await expect(server.getByText('fixture-server-1')).toBeVisible();
+  await expect(server.getByText('AUTH_DATABASE_URL')).toBeVisible();
+  await expect(server.getByLabel('Set', { exact: true })).toHaveText('✓');
+  await expect(server.getByLabel('Unset', { exact: true })).toHaveText('✗');
+  await expect(server.getByRole('cell', { name: '16.11' })).toBeVisible();
+  await server.getByRole('button', { name: 'Refresh' }).click();
+  await expect(server.getByText('fixture-server-2')).toBeVisible();
+});
