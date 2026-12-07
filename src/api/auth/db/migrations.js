@@ -12,4 +12,9 @@ module.exports = [{
       );
     `);
   },
+}, {
+  id: '002-token-version',
+  async up(db) {
+    await db.query('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0');
+  },
 }];

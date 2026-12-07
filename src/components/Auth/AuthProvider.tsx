@@ -7,6 +7,7 @@ export type AuthContextValue = {
   account: Account | null;
   login(username: string, password: string): Promise<void>;
   register(username: string, password: string): Promise<void>;
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
   logout(): void;
 };
 
@@ -44,8 +45,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [token, logout]);
 
-  async function authenticate(action: typeof authApi.login, username: string, password: string) {
-    const result = await action(username, password);
+  function storeSession(result: { token: string; account: Account }) {
     try {
       localStorage.setItem('authToken', result.token);
     } catch {
@@ -55,12 +55,21 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setAccount(result.account);
   }
 
+  async function authenticate(action: typeof authApi.login, username: string, password: string) {
+    storeSession(await action(username, password));
+  }
+
+  async function changePassword(currentPassword: string, newPassword: string) {
+    storeSession(await authApi.changePassword(token, currentPassword, newPassword));
+  }
+
   return (
     <AuthContext.Provider value={{
       token,
       account,
       login: (username, password) => authenticate(authApi.login, username, password),
       register: (username, password) => authenticate(authApi.register, username, password),
+      changePassword,
       logout,
     }}>
       {children}

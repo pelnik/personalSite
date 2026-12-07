@@ -1,12 +1,14 @@
 export type Account = { id: number; username: string; isAdmin: boolean };
 type AuthResponse = { token?: string; account?: Account; message?: string };
 
-async function submit(path: string, username: string, password: string) {
-  // Login and registration must not send a stored token: it may be expired.
+async function submit(path: string, body: Record<string, string>, token?: string) {
   const response = await fetch(`/api/auth/${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    body: JSON.stringify(body),
   });
   const data: AuthResponse = await response.json().catch(() => ({}));
   if (!response.ok || !data.token || !data.account) {
@@ -15,8 +17,10 @@ async function submit(path: string, username: string, password: string) {
   return { token: data.token, account: data.account };
 }
 
-export const login = (username: string, password: string) => submit('login', username, password);
-export const register = (username: string, password: string) => submit('register', username, password);
+export const login = (username: string, password: string) => submit('login', { username, password });
+export const register = (username: string, password: string) => submit('register', { username, password });
+export const changePassword = (token: string, currentPassword: string, newPassword: string) =>
+  submit('password', { currentPassword, newPassword }, token);
 
 export async function getMe(token: string): Promise<Account> {
   const response = await fetch('/api/auth/me', {

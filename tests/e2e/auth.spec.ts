@@ -66,3 +66,26 @@ test('registration signs in the new account', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByText(`Logged in as ${username}`)).toBeVisible();
 });
+
+test('changing the password signs in with the new one', async ({ page }) => {
+  const username = `pw-${Date.now()}`;
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Need an account? Create one' }).click();
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password', { exact: true }).fill('password123');
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page).toHaveURL('/');
+
+  await page.goto('/login');
+  await page.getByLabel('Current password').fill('password123');
+  await page.getByLabel('New password').fill('replacement123');
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Password changed.' }))
+    .toHaveText('Password changed. Your other sessions have been signed out.');
+
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password', { exact: true }).fill('replacement123');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page).toHaveURL('/');
+});

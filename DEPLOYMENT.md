@@ -66,6 +66,8 @@ Before merging the shared auth API (Part 1 of #57), create the `auth` database o
 
 Before merging Part 1 of #81, create the `cw` database on the production Postgres host and add `CW_DATABASE_URL` to `.env`. The new pool participates in `/api/health`. The deploy creates its tables (`npm run migrate`, see #88).
 
+Part 1 of #125 adds the auth migration `002-token-version`. The deploy applies it before starting the release. For existing local databases, use `npm run migrate` with local database URLs.
+
 Historical setup for Part 4 of #99. The CW baseline now adds `start_delay` when needed. This was the manual command:
 
 ```bash

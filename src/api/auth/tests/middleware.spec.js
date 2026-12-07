@@ -46,3 +46,10 @@ test('requireAdmin checks site admin status', async () => {
     await setAdmin('albert', false);
   }
 });
+
+test('accepts a legacy version-zero token and returns only the public account', async () => {
+  const { id, username } = await getAccountByUsername('albert');
+  const token = jwt.sign({ id, username }, process.env.JWT_SECRET, { issuer: ISSUER });
+  const { body } = await api().get('/api/auth/me').set(auth(token)).expect(200);
+  expect(body.account).toEqual({ id, username, isAdmin: false });
+});

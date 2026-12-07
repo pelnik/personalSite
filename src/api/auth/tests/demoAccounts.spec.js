@@ -9,7 +9,7 @@ describe('findOrCreateDemoAccounts', () => {
 
     expect(await findOrCreateDemoAccounts()).toEqual(accounts);
     for (const credentials of SEED_ACCOUNTS) {
-      expect(await authenticateAccount(credentials)).toEqual(accounts[credentials.username]);
+      expect(await authenticateAccount(credentials)).toEqual({ ...accounts[credentials.username], tokenVersion: 0 });
     }
   });
 

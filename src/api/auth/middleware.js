@@ -1,4 +1,4 @@
-const { getAccountById } = require('./db');
+const { getAccountById, publicAccount } = require('./db');
 const { verifyToken } = require('./tokens');
 
 function authenticate(ensureProfile) {
@@ -13,7 +13,11 @@ function authenticate(ensureProfile) {
       if (!payload.id) {
         return next({ name: 'InvalidTokenError', message: 'Authorization token has no user id' });
       }
-      req.account = await getAccountById(payload.id);
+      const account = await getAccountById(payload.id);
+      if (account && (payload.ver ?? 0) !== account.tokenVersion) {
+        return next({ name: 'TokenRevokedError', message: 'This session was signed out. Please log in again' });
+      }
+      req.account = account ? publicAccount(account) : undefined;
       if (req.account && ensureProfile) req.user = await ensureProfile(req.account);
       return next();
     } catch (error) {

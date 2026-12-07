@@ -4,7 +4,7 @@ const ISSUER = 'personalsite-auth';
 
 function signToken(account) {
   return jwt.sign(
-    { id: account.id, username: account.username },
+    { id: account.id, username: account.username, ver: account.tokenVersion ?? 0 },
     process.env.JWT_SECRET,
     { issuer: ISSUER, expiresIn: '1w' }
   );

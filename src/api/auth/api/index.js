@@ -1,5 +1,5 @@
 const express = require('express');
-const { createAccount, authenticateAccount } = require('../db');
+const { createAccount, authenticateAccount, changePassword, publicAccount } = require('../db');
 const { authenticate, requireAccount } = require('../middleware');
 const { signToken } = require('../tokens');
 
@@ -22,7 +22,7 @@ authRouter.post('/register', async (req, res, next) => {
   try {
     const account = await createAccount(req.body);
     if (!account) return next({ name: 'UserExistsError', message: 'A user by that username already exists' });
-    return res.send({ token: signToken(account), account });
+    return res.send({ token: signToken(account), account: publicAccount(account) });
   } catch (error) {
     return next(error);
   }
@@ -33,7 +33,24 @@ authRouter.post('/login', async (req, res, next) => {
   try {
     const account = await authenticateAccount(req.body);
     if (!account) return next({ name: 'IncorrectCredentialsError', message: 'Username or password is incorrect' });
-    return res.send({ token: signToken(account), account });
+    return res.send({ token: signToken(account), account: publicAccount(account) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+authRouter.post('/password', requireAccount, async (req, res, next) => {
+  const { currentPassword, newPassword } = req.body;
+  if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string' || !newPassword) {
+    return next({ name: 'MissingCredentialsError', message: 'Please supply your current and new password' });
+  }
+  if (newPassword.length < 8) {
+    return next({ name: 'PasswordLengthError', message: 'Password has to be at least 8 characters' });
+  }
+  try {
+    const account = await changePassword(req.account.id, currentPassword, newPassword);
+    if (!account) return next({ name: 'IncorrectCredentialsError', message: 'Current password is incorrect' });
+    return res.send({ token: signToken(account), account: publicAccount(account) });
   } catch (error) {
     return next(error);
   }
