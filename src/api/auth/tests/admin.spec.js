@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const { api, auth } = require('./helpers');
+const app = require('../../../../tests/support/apiApp');
 const { createAccount, setAdmin } = require('../db');
 
 let admin;
@@ -76,4 +77,65 @@ test('signs the target out everywhere while preserving the admin session', async
   const revoked = await api().get('/api/auth/me').set(auth(target.token)).expect(400);
   expect(revoked.body.name).toBe('TokenRevokedError');
   await api().get('/api/auth/me').set(auth(adminToken)).expect(200);
+});
+
+describe('GET /api/admin/diagnostics', () => {
+  const path = '/api/admin/diagnostics';
+
+  afterEach(() => {
+    expect(app.lateErrors).toEqual([]);
+  });
+
+  test('requires an admin', async () => {
+    const loggedOut = await api().get(path).expect(400).expect('Cache-Control', 'no-store');
+    expect(loggedOut.body.name).toBe('MissingUserError');
+    const nonAdmin = await api().get(path).set(auth(albertToken)).expect(400).expect('Cache-Control', 'no-store');
+    expect(nonAdmin.body.name).toBe('MissingAdminUserError');
+  });
+
+  test('returns server details and only reports whether environment variables are set', async () => {
+    const { body, text } = await api().get(path).set(auth(adminToken)).expect(200).expect('Cache-Control', 'no-store');
+    expect(body).toEqual({
+      hostname: expect.any(String),
+      networkAddresses: expect.any(Array),
+      pm2: null,
+      nodeEnv: 'test',
+      env: {
+        AUTH_DATABASE_URL: expect.any(Boolean),
+        CW_DATABASE_URL: expect.any(Boolean),
+        FITNESS_DATABASE_URL: expect.any(Boolean),
+        DATABASE_URL: expect.any(Boolean),
+        SCENTS_DATABASE_URL: expect.any(Boolean),
+        JWT_SECRET: true,
+        STRIPE_KEY: expect.any(Boolean),
+        ADMIN_TOKEN: expect.any(Boolean),
+        ACME_WEBROOT: expect.any(Boolean),
+      },
+      databasePools: expect.objectContaining({
+        auth: { total: expect.any(Number), idle: expect.any(Number), waiting: expect.any(Number) },
+      }),
+      activeResources: expect.any(Number),
+      postgresVersions: expect.objectContaining({ auth: expect.any(String) }),
+    });
+    expect(text).not.toContain(process.env.JWT_SECRET);
+  });
+
+  test('reports PM2 metadata when present', async () => {
+    const original = { pm_id: process.env.pm_id, restart_time: process.env.restart_time };
+    try {
+      delete process.env.pm_id;
+      const local = await api().get(path).set(auth(adminToken)).expect(200);
+      expect(local.body.pm2).toBeNull();
+
+      process.env.pm_id = '0';
+      process.env.restart_time = '2';
+      const managed = await api().get(path).set(auth(adminToken)).expect(200);
+      expect(managed.body.pm2).toEqual({ id: 0, restarts: 2 });
+    } finally {
+      for (const [name, value] of Object.entries(original)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  });
 });

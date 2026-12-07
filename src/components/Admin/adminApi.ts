@@ -19,3 +19,17 @@ export const createResetLink = (token: string, id: number) =>
   request<ResetLink>(token, `accounts/${id}/reset-link`, 'POST');
 export const signOutAccount = (token: string, id: number) =>
   request<{ account: Account }>(token, `accounts/${id}/sign-out`, 'POST');
+
+export type AdminDiagnostics = {
+  hostname: string;
+  networkAddresses: { interface: string; family: string; address: string }[];
+  pm2: { id: number; restarts: number | null } | null;
+  nodeEnv: string | null;
+  env: Record<string, boolean>;
+  databasePools: Record<string, { total: number; idle: number; waiting: number }>;
+  activeResources: number;
+  postgresVersions: Record<string, string | null>;
+};
+
+export const fetchAdminDiagnostics = (token: string) =>
+  request<AdminDiagnostics>(token, 'diagnostics');
