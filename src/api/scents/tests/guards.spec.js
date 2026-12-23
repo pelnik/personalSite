@@ -28,25 +28,4 @@ describe('scents stops after the first error', () => {
     expect(res.body.name).toBe('MissingAdminUserError');
     expect(app.lateErrors).toEqual([]);
   });
-
-  it('login with missing credentials', async () => {
-    const res = await api().post('/api/scents/users/login').send({});
-    await settle();
-
-    expect(res.body.name).toBe('MissingCredentialsError');
-    expect(app.lateErrors).toEqual([]);
-  });
-
-  it('register with an existing username', async () => {
-    const res = await api().post('/api/scents/users/register').send({
-      username: 'glamgal',
-      password: 'whatever1',
-      name: 'Dup',
-      email: `dup-${Date.now()}@example.com`,
-    });
-    await settle();
-
-    expect(res.body.name).toBe('UserExistsError');
-    expect(app.lateErrors).toEqual([]);
-  });
 });

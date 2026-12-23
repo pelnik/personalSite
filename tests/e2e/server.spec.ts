@@ -60,11 +60,9 @@ test.describe('Express server', () => {
     expect(await response.json()).toEqual({ message: 'All is well', db: 'ok' });
   });
 
-  test('responses allow cross-origin requests (used by the Netlify storefront)', async ({
-    request,
-  }) => {
+  test('responses allow cross-origin requests', async ({ request }) => {
     const response = await request.get('/api/scents/health', {
-      headers: { Origin: 'https://makes-scents-store.netlify.app' },
+      headers: { Origin: 'https://example.com' },
     });
 
     expect(response.headers()['access-control-allow-origin']).toBe('*');

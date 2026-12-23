@@ -3,7 +3,6 @@ const cartsRouter = express.Router();
 
 const { STRIPE_KEY } = process.env;
 const stripe = require('stripe')(STRIPE_KEY);
-const WEBSITE_DOMAIN = 'https://makes-scents.netlify.app';
 
 const { requireUser, requireAdminUser } = require('./utils.js');
 const { getCartItems, updateCart, removeOldCarts } = require('../db');
