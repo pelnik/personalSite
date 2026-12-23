@@ -16,10 +16,6 @@ app.use(morgan('combined'));
 
 app.use('/api', apiRouter);
 
-app.get('/scents', (req, res) => {
-  res.redirect('https://makes-scents-store.netlify.app/');
-});
-
 // Let's Encrypt HTTP-01 challenges, written by `certbot --webroot`. Served from outside
 // build/, because the deploy's `rsync --delete` replaces build/. Unknown tokens get a 404
 // instead of the SPA fallback.

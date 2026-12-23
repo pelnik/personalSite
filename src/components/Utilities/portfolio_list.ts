@@ -53,14 +53,13 @@ export const portfolio_list = [
       }
     ],
     "link": "/scents",
-    "external": true,
-    "github_link": "https://github.com/The-Underdogs-2301",
+    "external": false,
+    "github_link": "https://github.com/pelnik/MakesScentsFrontEnd",
     "title": "Makes Scents",
     "description": [
       "Makes Scents is a full-stack eCommerce, fragrance store with      an Express back end, a React front end, and a fully functional Stripe shopping API implementation (using a test key to avoid actual transactions). I designed the cart and Stripe      functionality on the front end and back end from the bottom      up. The cart allows you to add items from different areas of      the site and dynamically update the cart state, along with      items subtotals and totals.",
       "A PostgreSQL database was used with an Express back end called      through REST APIs using stateless user authentication and      password encryption.",
-      "The user can register, login, browse and filter products, add      items to the cart, adjust quantities while adding to the cart      or in the cart itself, and remove items from the cart. Admin      users can update product and user information throughout the      site without needing a developer to update the back end.",
-      "PLEASE NOTE: Our app uses a free tier of a platform as a      service site to host our back end. Because of that, it goes to      sleep after a few minutes of inactivity, and it will take a      little while to spin up on first load."
+      "The user can register, login, browse and filter products, add      items to the cart, adjust quantities while adding to the cart      or in the cart itself, and remove items from the cart. Admin      users can update product and user information throughout the      site without needing a developer to update the back end."
     ]
   },
   {

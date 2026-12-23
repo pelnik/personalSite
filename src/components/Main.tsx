@@ -17,6 +17,7 @@ const FitnessDoc = lazy(() => import('./apiDocs/FitnessDoc'));
 const StrangerMain = lazy(() => import('../fullReactProjects/stranger/src/components/StrangerMain'));
 const JuiceboxMain = lazy(() => import('../fullReactProjects/juicebox/components/JuiceboxMain'));
 const FitnessMain = lazy(() => import('../fullReactProjects/FitnessTrackerFrontEnd/src/components/Main'));
+const ScentsMain = lazy(() => import('../fullReactProjects/scents/components/ScentsMain'));
 
 function Main() {
   return (
@@ -34,6 +35,7 @@ function Main() {
           <Route path="/api/juicebox/docs" element={<JuiceboxDoc />} />
           <Route path="/api/fitness/docs" element={<FitnessDoc />} />
           <Route path="/fitness/*" element={<FitnessMain />} />
+          <Route path="/scents/*" element={<ScentsMain />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/diagnostics" element={<Diagnostics />} />
           <Route path="/cw" element={<CwTrainer />} />
