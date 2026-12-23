@@ -2,7 +2,6 @@ import { test, expect } from './fixtures';
 import { STATS_LINKS } from '../../src/components/Utilities/stats_links';
 
 const PROJECT_LINKS = [
-  '/cw',
   '/portfolio/ZooClicker/index.html',
   '/fitness',
   '/scents',
@@ -12,6 +11,7 @@ const PROJECT_LINKS = [
   '/api/fitness/docs',
   '/api/juicebox/docs',
   '/portfolio/DeucesWild/index.html',
+  '/cw',
 ];
 
 test.describe('main site', () => {
@@ -28,7 +28,7 @@ test.describe('main site', () => {
       const hrefs = await page
         .locator('#project-container a[href^="/"]')
         .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-      expect(hrefs[0]).toBe('/cw');
+      expect(hrefs.at(-1)).toBe('/cw');
       expect(new Set(hrefs)).toEqual(new Set(PROJECT_LINKS));
 
       // Every image, including the project screenshots, actually loaded.

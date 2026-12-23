@@ -1,21 +1,5 @@
 export const portfolio_list = [
   {
-    "id": 101,
-    "img": [
-      {
-        "url": "/Media/main/cw-trainer.jpg",
-        "alt": "CW Trainer checked result with marked errors and accuracy history chart"
-      }
-    ],
-    "link": "/cw",
-    "external": false,
-    "github_link": "https://github.com/pelnik/personalSite",
-    "title": "CW Trainer",
-    "description": [
-      "Learn to copy Morse code by ear with the Koch method. Sign in to practice the letters you miss most and track your accuracy and progress over time."
-    ]
-  },
-  {
     "id": 100,
     "img": [
       {
@@ -183,6 +167,22 @@ export const portfolio_list = [
     "title": "Deuces Wild",
     "description": [
       "For desktop computers only. This was my first web development project, inspired by a trip with friends to Las Vegas. This game is coded in vanilla Javascript, HTML, and CSS with copyright free media. It is completely modular,      object based, and it tracks your hand history."
+    ]
+  },
+  {
+    "id": 101,
+    "img": [
+      {
+        "url": "/Media/main/cw-trainer.jpg",
+        "alt": "CW Trainer checked result with marked errors and accuracy history chart"
+      }
+    ],
+    "link": "/cw",
+    "external": false,
+    "github_link": "https://github.com/pelnik/personalSite",
+    "title": "CW Trainer",
+    "description": [
+      "Learn to copy Morse code by ear with the Koch method. Sign in to practice the letters you miss most and track your accuracy and progress over time."
     ]
   }
 ]
