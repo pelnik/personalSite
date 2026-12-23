@@ -1,15 +1,8 @@
 import React, { useId, useState } from 'react';
 import type { ListingChange } from './applyChange';
 import { errorMessage, saveIgnored, saveVote, type Listing, type PickedAs, type Vote, type VoteReason } from './dealsApi';
-import { formatCents, formatDateTime, formatPrice, matchLevel } from './format';
+import { formatCents, formatDateTime, formatPrice, matchLevel, REASONS } from './format';
 
-const REASONS: [VoteReason, string][] = [
-  ['not_interested', 'Not interested'],
-  ['too_expensive', 'Too expensive'],
-  ['bad_condition', 'Bad condition'],
-  ['too_far', 'Too far'],
-  ['have_one', 'Have one'],
-];
 const CONDITIONS = { new: 'New', like_new: 'Like new', good: 'Good condition', fair: 'Fair condition', poor: 'Poor condition' };
 const PICKS = { top: null, uncertain: 'Uncertain pick', random: 'Random pick' };
 

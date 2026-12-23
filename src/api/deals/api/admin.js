@@ -1,14 +1,14 @@
 const express = require('express');
 const { authenticate, requireAdmin } = require('../../auth');
 const {
-  buildReport, searchListings, addVote, setIgnored, getTaskStatus, getInterests, saveInterest, deleteInterest,
+  buildReport, searchListings, addVote, setIgnored, getTaskStatus, getInterests, saveInterest, deleteInterest, getStats, getRuns,
   STATUS_FILTERS, SORT_ORDERS,
 } = require('../db');
 const { CATEGORIES } = require('../lib/categories');
 const { fail, invalid } = require('../lib/fail');
 const { cleanInterest } = require('../lib/interest');
 const { getSources } = require('../lib/sources');
-const { isId, queryInteger } = require('../lib/validate');
+const { isDay, isId, isTimeZone, queryInteger } = require('../lib/validate');
 
 const REASONS = ['not_interested', 'too_expensive', 'bad_condition', 'too_far', 'have_one'];
 const notFound = fail('DealNotFoundError', 'No listing with that id');
@@ -23,15 +23,6 @@ dealsAdminRouter.param('id', (req, res, next, value) => {
   req.itemId = id;
   return next();
 });
-
-function isTimeZone(value) {
-  if (typeof value !== 'string') return false;
-  try {
-    return Boolean(new Intl.DateTimeFormat('en', { timeZone: value }));
-  } catch {
-    return false;
-  }
-}
 
 dealsAdminRouter.post('/reports', async (req, res, next) => {
   try {
@@ -103,6 +94,26 @@ dealsAdminRouter.put('/interests/:id', async (req, res, next) => {
 dealsAdminRouter.delete('/interests/:id', async (req, res, next) => {
   try {
     return await deleteInterest(req.itemId) ? res.send({ id: req.itemId }) : next(interestNotFound);
+  } catch (error) { return next(error); }
+});
+
+dealsAdminRouter.get('/stats', async (req, res, next) => {
+  try {
+    const days = Number(queryChoice(req.query, 'days', ['30', '90', '365'], '30'));
+    if (!isTimeZone(req.query.timeZone)) return next(invalid('Invalid time zone'));
+    // The lists give the charts a fixed order, so a category keeps its color.
+    return res.send({
+      categories: CATEGORIES, sources: [...getSources().keys()], ...await getStats(days, req.query.timeZone),
+    });
+  } catch (error) { return next(error); }
+});
+
+dealsAdminRouter.get('/runs', async (req, res, next) => {
+  try {
+    const { day, task, timeZone } = req.query;
+    if (day !== undefined && (!isDay(day) || !isTimeZone(timeZone))) return next(invalid('Invalid day or time zone'));
+    if (task !== undefined && typeof task !== 'string') return next(invalid('Invalid task'));
+    return res.send({ runs: await getRuns({ day, task, timeZone }) });
   } catch (error) { return next(error); }
 });
 

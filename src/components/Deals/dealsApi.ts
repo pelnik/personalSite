@@ -58,6 +58,40 @@ export type Interest = InterestFields & {
   liked: number;
 };
 
+export type RunResult = 'worked' | 'problem' | 'unfinished' | 'running';
+export type CollectorRun = {
+  id: string;
+  task: string;
+  startedAt: string;
+  finishedAt: string | null;
+  pages: number | null;
+  listings: number | null;
+  problem: string | null;
+  result: RunResult;
+};
+export type VoteCount = { name: string | null; up: number; down: number };
+// Days and weeks are dates such as "2026-12-21"; a week is named by its Monday.
+export type DealsStats = {
+  categories: string[];
+  sources: string[];
+  firstDay: string;
+  days: string[];
+  weeks: string[];
+  unit: 'day' | 'week';
+  tasks: string[];
+  runDays: { task: string; day: string; result: RunResult }[];
+  newByCategory: { bucket: string; name: string; count: number }[];
+  newBySource: { bucket: string; name: string; count: number }[];
+  newByInterest: { name: string | null; count: number }[];
+  votesByWeek: VoteCount[];
+  ignoredByWeek: { week: string; count: number }[];
+  votesByCategory: VoteCount[];
+  votesBySource: VoteCount[];
+  votesByReason: (Omit<VoteCount, 'name'> & { name: VoteReason | null })[];
+  votesByPick: { week: string; pickedAs: PickedAs; up: number; votes: number }[];
+  accuracy: { day: string; claude: number | null; model: number | null }[];
+};
+
 async function request<T>(token: string, path: string, method = 'GET', body?: object): Promise<T> {
   let response: Response;
   let data;
@@ -78,15 +112,19 @@ async function request<T>(token: string, path: string, method = 'GET', body?: ob
 export const errorMessage = (cause: unknown) => (cause instanceof Error ? cause.message : 'Something went wrong');
 
 // The server runs in UTC, so it needs to know when this browser's day changes.
+const getTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export const getTodaysReport = (token: string) =>
-  request<{ report: Report | null }>(token, '/reports', 'POST', {
-    onlyIfNewDay: true, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  });
+  request<{ report: Report | null }>(token, '/reports', 'POST', { onlyIfNewDay: true, timeZone: getTimeZone() });
 export const buildReport = (token: string) =>
   request<{ report: Report | null }>(token, '/reports', 'POST', {});
 export const searchListings = (token: string, query: URLSearchParams) =>
   request<ListingPage>(token, `/listings?${query}`);
 export const getStatus = (token: string) => request<DealsStatus>(token, '/status');
+export const getStats = (token: string, days: string) =>
+  request<DealsStats>(token, `/stats?${new URLSearchParams({ days, timeZone: getTimeZone() })}`);
+export const getRuns = (token: string, filter: { task: string; day: string } | null) =>
+  request<{ runs: CollectorRun[] }>(token, filter ? `/runs?${new URLSearchParams({ ...filter, timeZone: getTimeZone() })}` : '/runs');
 export const getInterests = (token: string) =>
   request<{ interests: Interest[]; categories: string[] }>(token, '/interests');
 export const saveInterest = (token: string, id: number | null, fields: InterestFields) =>

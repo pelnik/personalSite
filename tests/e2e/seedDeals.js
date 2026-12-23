@@ -84,6 +84,11 @@ async function seedDeals(deals) {
     [bookcases, garden]
   );
   await deals.saveRun('e2e-1', { task: 'gsa', source: 'gsa', started_at: fromNow(-3), finished_at: fromNow(-2), pages: 2, listings: 21 });
+  // Yesterday a run failed and a later one worked; two days ago one never finished.
+  await deals.saveRun('e2e-3', { task: 'gsa', source: 'gsa', started_at: fromNow(-27), finished_at: fromNow(-26.9), pages: 1, listings: 3, problem: 'Too few lots' });
+  await deals.saveRun('e2e-4', { task: 'gsa', source: 'gsa', started_at: fromNow(-26.5), finished_at: fromNow(-26.4), pages: 2, listings: 24 });
+  await deals.saveRun('e2e-5', { task: 'gsa', source: 'gsa', started_at: fromNow(-51) });
+  await deals.saveRun('e2e-6', { task: 'gsa', source: 'gsa', started_at: fromNow(-99), finished_at: fromNow(-98.9), pages: 2, listings: 30 });
   await deals.saveRun('e2e-2', {
     task: 'shop', source: 'shop', started_at: fromNow(-73), finished_at: fromNow(-72), pages: 1, listings: 0, problem: 'Page layout changed',
   });

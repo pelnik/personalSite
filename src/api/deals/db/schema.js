@@ -48,6 +48,9 @@ async function createDealsTables(db = client) {
     CREATE INDEX IF NOT EXISTS listings_repost ON listings (source, title_key, location);
     CREATE INDEX IF NOT EXISTS listings_repost_group ON listings (repost_group_id);
     CREATE INDEX IF NOT EXISTS listings_last_seen ON listings (last_seen_at);
+    -- For the charts: they read a year of listings, but only these columns.
+    CREATE INDEX IF NOT EXISTS listings_new ON listings (first_seen_at) INCLUDE (id, source, category, found_by_browsing);
+    CREATE INDEX IF NOT EXISTS listings_ignored ON listings (ignored_at) INCLUDE (repost_group_id) WHERE ignored_at IS NOT NULL;
     CREATE TABLE IF NOT EXISTS price_changes (
       id SERIAL PRIMARY KEY,
       listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,

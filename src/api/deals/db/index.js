@@ -7,5 +7,6 @@ module.exports = {
   ...require('./votes'),
   ...require('./interests'),
   ...require('./status'),
+  ...require('./stats'),
   ...require('./seed'),
 };
