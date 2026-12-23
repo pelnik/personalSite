@@ -4,6 +4,7 @@ const fitnessRouter = require('./fitness-tracker/api');
 const scentsRouter = require('./scents/api');
 const authRouter = require('./auth/api');
 const cwRouter = require('./cw/api');
+const dealsRouter = require('./deals/api');
 const healthRouter = require('./health');
 const diagnosticsRouter = require('./diagnostics');
 
@@ -21,6 +22,7 @@ apiRouter.use(diagnosticsRouter);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/admin', require('./admin'));
 apiRouter.use('/cw', cwRouter);
+apiRouter.use('/deals', dealsRouter);
 apiRouter.use('/juicebox', jbRouter);
 apiRouter.use('/fitness', fitnessRouter);
 apiRouter.use('/scents', scentsRouter);

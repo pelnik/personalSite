@@ -7,6 +7,7 @@ const LOCAL_DATABASES = {
   SCENTS_DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/scents',
   AUTH_DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/auth',
   CW_DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/cw',
+  DEALS_DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/deals',
 };
 
 // Call after dotenv has loaded, so values from .env still win.

@@ -16,9 +16,10 @@ If you are running as one of them, the parts about that role apply to you. Other
 Where things are (the code is the source of truth for the details):
 
 - `app.js` builds the Express app: it mounts `/api`, serves `build/`, answers 404 for any other path with a file extension, then sends every other path its prerendered page (listed in `build/prerendered.json`) or the empty app shell, `build/spa.html`. **New routes must be registered before that fallback**, or the SPA swallows them. `server.js` only listens on the ports and shuts down gracefully; tests load `app.js` directly.
-- `src/api/<module>/{api,db,tests}`: one module per API, mounted in `src/api/index.js`. Modules: `auth` (`/api/auth`), `cw` (`/api/cw`), `fitness-tracker` (`/api/fitness`), `juicebox` and `scents` (the Makes Scents store's API). Each has its own Postgres database: `AUTH_DATABASE_URL`, `CW_DATABASE_URL`, `FITNESS_DATABASE_URL`, `DATABASE_URL` (juicebox) and `SCENTS_DATABASE_URL`. Database pools are only created through `src/api/createPool.js`.
+- `src/api/<module>/{api,db,tests}`: one module per API, mounted in `src/api/index.js`. Modules: `auth` (`/api/auth`), `cw` (`/api/cw`), `deals` (`/api/deals`), `fitness-tracker` (`/api/fitness`), `juicebox` and `scents` (the Makes Scents store's API). Each has its own Postgres database: `AUTH_DATABASE_URL`, `CW_DATABASE_URL`, `DEALS_DATABASE_URL`, `FITNESS_DATABASE_URL`, `DATABASE_URL` (juicebox) and `SCENTS_DATABASE_URL`. Database pools are only created through `src/api/createPool.js`.
 - `src/api/health.js` serves `GET /api/health` (every database; 503 if one is down) and `GET /api/metrics` (memory snapshot; 404 unless `ADMIN_TOKEN` is set). `server.js` logs the same snapshot as one JSON line every 5 minutes, and `npm run metrics:report <log>` summarizes them.
 - `src/api/admin/` serves `/api/admin` for the `/admin` page. The router uses `authenticate()` and `requireAdmin` and logs actions as JSON lines with `type: "admin"`.
+- `src/api/deals/` is the API for a private deal finder (#165). A script on Matt's Mac uploads listings to `/api/deals/sync` with `DEALS_SYNC_TOKEN`, and `DEALS_SOURCES` lists the sites they can come from. This repo is public, so code, tests, issues and PRs never name the interests, locations, price limits or sites used, other than GSA Auctions.
 - `src/api/diagnostics.js` serves `GET /api/diagnostics` for the `/diagnostics` page. This endpoint is public. Admin details are served by `/api/admin/diagnostics` and shown on the `/admin` page.
 - `deploy/caddy/personalsite.caddy` is this site's Caddy site block; the server's main Caddyfile imports it. Nothing private goes in it. The server moves to Caddy in #132 (`DEPLOYMENT.md`, "Moving to Caddy").
 - The frontend is built with Vite (`vite.config.mts`). `index.html` at the project root loads `src/index.tsx`, and `public/` is copied to `build/` as-is. `llms.txt` is the exception: a Vite plugin builds it from `src/llms.txt` and the links in `src/components/Utilities/stats_links.ts`.
@@ -45,7 +46,7 @@ In development, open http://localhost:3001. Vite proxies `/api` to Express, so t
 
 Copy `.env.example` to `.env`. `JWT_SECRET` is shared by juicebox and fitness auth. `STRIPE_KEY` is only needed for scents payments. Tests don't need a `.env`: any database URL it doesn't set defaults to the docker-compose Postgres (`tests/support/localDatabases.js`).
 
-`cw` holds real practice history; `npm run seed:cw` only creates missing tables and never drops data.
+`cw` holds real practice history and `deals` holds votes that can't be collected again; `npm run seed:cw` and `npm run seed:deals` only create missing tables and never drop data.
 
 ### Sharing the machine with other agents
 
@@ -73,7 +74,7 @@ npm run test:e2e:functional  # Playwright without screenshots (what CI runs)
 npm run test:db:clean         # drop every checkout's test and e2e databases
 ```
 
-- **API tests** are Jest projects: `auth`, `fitness`, `juicebox`, `scents`, and `core` (the `/api` router and shared helpers). Pick one with `--selectProjects`. Tests use automatically created `<db>_test_<id>` databases on the same server; e2e uses separate `<db>_e2e_<id>` databases. Neither touches the dev databases. Tests mount the real `/api` router, so status codes and error shapes match production.
+- **API tests** are Jest projects: `auth`, `cw`, `deals`, `fitness`, `juicebox`, `scents`, and `core` (the `/api` router and shared helpers). Pick one with `--selectProjects`. Tests use automatically created `<db>_test_<id>` databases on the same server; e2e uses separate `<db>_e2e_<id>` databases. Neither touches the dev databases. Tests mount the real `/api` router, so status codes and error shapes match production.
 - **E2E tests** run Playwright against `build/`, served by the real `server.js` on a checkout-derived port from 3100–3999 (`E2E_PORT` overrides it if ports collide). The shared fixture fails a test on any console error or failed request; pass `allowErrors` for expected ones. Screenshot baselines are macOS-only and run locally. Update them with `--update-snapshots` only for intended visual changes.
 - **Cleaning test databases:** `npm run test:db:clean` drops every checkout's `_test_` and `_e2e_` databases, including deleted worktrees' leftovers. It can interrupt tests running in another checkout.
 - **Safety:**

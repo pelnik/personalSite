@@ -103,12 +103,15 @@ describe('GET /api/admin/diagnostics', () => {
       env: {
         AUTH_DATABASE_URL: expect.any(Boolean),
         CW_DATABASE_URL: expect.any(Boolean),
+        DEALS_DATABASE_URL: expect.any(Boolean),
         FITNESS_DATABASE_URL: expect.any(Boolean),
         DATABASE_URL: expect.any(Boolean),
         SCENTS_DATABASE_URL: expect.any(Boolean),
         JWT_SECRET: true,
         STRIPE_KEY: expect.any(Boolean),
         ADMIN_TOKEN: expect.any(Boolean),
+        DEALS_SYNC_TOKEN: expect.any(Boolean),
+        DEALS_SOURCES: expect.any(Boolean),
         ACME_WEBROOT: expect.any(Boolean),
       },
       databasePools: expect.objectContaining({

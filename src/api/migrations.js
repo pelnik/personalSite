@@ -19,6 +19,12 @@ const MODULES = [
     migrations: require('./cw/db/migrations'),
   },
   {
+    name: 'deals',
+    envVar: 'DEALS_DATABASE_URL',
+    get pool() { return require('./deals/db/client'); },
+    migrations: require('./deals/db/migrations'),
+  },
+  {
     name: 'juicebox',
     envVar: 'DATABASE_URL',
     get pool() { return require('./juicebox/db').client; },

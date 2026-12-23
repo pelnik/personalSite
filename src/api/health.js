@@ -1,8 +1,8 @@
-const crypto = require('crypto');
 const express = require('express');
 const { checkDatabases } = require('./checkDatabases');
 const { checkSchemas } = require('./migrations');
 const { snapshot } = require('./metrics');
+const { requireToken } = require('./requireToken');
 
 const healthRouter = express.Router();
 
@@ -25,18 +25,7 @@ healthRouter.get('/health', async (req, res) => {
 
 // GET /api/metrics: the same snapshot the server logs every few minutes.
 // Disabled (404) unless ADMIN_TOKEN is set, and requires that token.
-healthRouter.get('/metrics', (req, res) => {
-  const { ADMIN_TOKEN } = process.env;
-  if (!ADMIN_TOKEN) {
-    return res.status(404).send({ name: 'InvalidAPIPath', message: 'API path sent is invalid' });
-  }
-
-  const expected = Buffer.from(`Bearer ${ADMIN_TOKEN}`);
-  const given = Buffer.from(req.header('Authorization') || '');
-  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
-    return res.status(401).send({ name: 'Unauthorized', message: 'Admin token required' });
-  }
-
+healthRouter.get('/metrics', requireToken('ADMIN_TOKEN', 'Admin token required'), (req, res) => {
   res.send(snapshot());
 });
 

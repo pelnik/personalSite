@@ -16,7 +16,7 @@ A personal website built with React frontend and Express backend, featuring mult
 docker compose up db -d --no-recreate
 ```
 
-This starts a PostgreSQL 18 container with five databases: `auth`, `cw`, `juicebox`, `fitness`, and `scents`. If you already have a Postgres 16 container from before the upgrade, this keeps using it; see [Moving local data to Postgres 18](#moving-local-data-to-postgres-18).
+This starts a PostgreSQL 18 container with six databases: `auth`, `cw`, `deals`, `juicebox`, `fitness`, and `scents`. If you already have a Postgres 16 container from before the upgrade, this keeps using it; see [Moving local data to Postgres 18](#moving-local-data-to-postgres-18).
 
 ### 2. Configure environment
 
