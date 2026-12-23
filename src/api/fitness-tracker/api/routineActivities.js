@@ -1,11 +1,25 @@
 const express = require("express");
 const routineActivitiesRouter = express.Router();
-const { requireUser } = require("./utils");
+const { requireUser, parseRowId } = require("./utils");
 const {
+  getRoutineActivityById,
   updateRoutineActivity,
   canEditRoutineActivity,
   destroyRoutineActivity,
 } = require("../db");
+
+const routineActivityNotExist = () => ({
+  name: "RoutineActivityNotExist",
+  message: "Routine activity doesn't exist",
+});
+
+routineActivitiesRouter.param("routineActivityId", (req, res, next, value) => {
+  if (parseRowId(value) === null) {
+    next(routineActivityNotExist());
+  } else {
+    next();
+  }
+});
 
 // PATCH /api/routine_activities/:routineActivityId
 routineActivitiesRouter.patch(
@@ -18,9 +32,13 @@ routineActivitiesRouter.patch(
     const userId = req.user.id;
     const { count, duration } = req.body;
     try {
-      const canEdit = await canEditRoutineActivity(routineActivityId, userId);
+      const routineActivity = await getRoutineActivityById(id);
+      const canEdit =
+        routineActivity && (await canEditRoutineActivity(routineActivityId, userId));
 
-      if (canEdit) {
+      if (!routineActivity) {
+        next(routineActivityNotExist());
+      } else if (canEdit) {
         const updatedRoutine = await updateRoutineActivity({
           id,
           count,
@@ -49,12 +67,14 @@ routineActivitiesRouter.delete(
     routineActivityId = Number(routineActivityId);
     const id = routineActivityId;
     try {
-      const canEdit = await canEditRoutineActivity(
-        routineActivityId,
-        req.user.id
-      );
+      const routineActivity = await getRoutineActivityById(id);
+      const canEdit =
+        routineActivity &&
+        (await canEditRoutineActivity(routineActivityId, req.user.id));
 
-      if (canEdit) {
+      if (!routineActivity) {
+        next(routineActivityNotExist());
+      } else if (canEdit) {
         const deletedActivity = await destroyRoutineActivity(id);
         res.send(deletedActivity);
       } else {
