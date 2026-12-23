@@ -1,17 +1,13 @@
 require('dotenv').config();
 
-const https = require('https');
 const http = require('http');
-const fs = require('fs');
 const app = require('./app');
 const { endAllPools } = require('./src/api/createPool');
 const { startMetricsLog } = require('./src/api/metrics');
 const { ensureDbInitialized } = require('./src/api/fitness-tracker/db/seedData');
 const { listenConfig } = require('./src/api/listenConfig');
 
-const { host, httpPort, httpsPort } = listenConfig();
-// "127.0.0.1:3000", or just "80" when listening on every interface.
-const where = (port) => (host ? `${host}:${port}` : `${port}`);
+const { host, httpPort } = listenConfig();
 
 if (process.env.NODE_ENV === 'development') {
   ensureDbInitialized();
@@ -27,10 +23,9 @@ server.on('error', (err) => {
   throw err;
 });
 server.listen(httpPort, host, () => {
-  console.log(`http server listening on ${where(httpPort)}`);
+  // "127.0.0.1:3000", or just "3000" when listening on every interface.
+  console.log(`http server listening on ${host ? `${host}:${httpPort}` : httpPort}`);
 });
-
-const servers = [server];
 
 // One JSON line of memory and pool stats every 5 minutes (METRICS_INTERVAL_MS
 // to change, 0 to turn off). See DEPLOYMENT.md for reading them.
@@ -41,24 +36,6 @@ if (!Number.isFinite(metricsIntervalMs)) {
   );
 } else if (metricsIntervalMs > 0) {
   startMetricsLog(metricsIntervalMs);
-}
-
-// HTTPS only in production, and only when it isn't behind a proxy that
-// terminates TLS (HTTPS_PORT=off).
-if (process.env.NODE_ENV === 'production' && httpsPort !== null) {
-  try {
-    const options = {
-      key: fs.readFileSync('Keys/key.pem'),
-      cert: fs.readFileSync('Keys/pelnik_dev.crt'),
-      ca: fs.readFileSync('Keys/pelnik_dev.ca-bundle'),
-    };
-    const httpsServer = https.createServer(options, app).listen(httpsPort, host, () => {
-      console.log(`https server listening on ${where(httpsPort)}`);
-    });
-    servers.push(httpsServer);
-  } catch {
-    console.warn('SSL certificates not found, HTTPS server not started');
-  }
 }
 
 // PM2 sends SIGINT on restart (SIGTERM in some setups). Stop accepting
@@ -77,9 +54,7 @@ async function shutdown(signal) {
   }, 10_000).unref();
 
   try {
-    await Promise.all(
-      servers.map((s) => new Promise((resolve) => s.close(resolve)))
-    );
+    await new Promise((resolve) => server.close(resolve));
     await endAllPools();
     process.exit(0);
   } catch (error) {

@@ -42,26 +42,21 @@ async function readDisk() {
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const TLS_VERSIONS = { 'tls1.2': 'TLSv1.2', 'tls1.3': 'TLSv1.3' };
 
-// Behind Caddy (#132), the visitor's connection ends at the proxy, which
-// passes its TLS and HTTP versions in headers (deploy/caddy/personalsite.caddy).
-// They're trusted only from a loopback peer, like X-Forwarded-For.
+// The visitor's connection ends at Caddy, which passes its TLS and HTTP
+// versions in headers (deploy/caddy/personalsite.caddy). They're trusted only
+// from a loopback peer, like X-Forwarded-For.
 function isProxied(req) {
   return LOOPBACK.has(req.socket.remoteAddress) && req.get('X-Client-TLS-Version') !== undefined;
 }
 
+// Null without the proxy (e.g. in development): the app itself only speaks HTTP.
 async function readTls(req, proxied) {
-  if (proxied) {
-    const version = req.get('X-Client-TLS-Version');
-    return {
-      protocol: TLS_VERSIONS[version] ?? version,
-      certificateExpires: await readCertificateExpiry(req.hostname),
-    };
-  }
-  const { socket } = req;
-  return socket.encrypted ? {
-    protocol: socket.getProtocol(),
-    certificateExpires: new Date(socket.getCertificate().valid_to).toISOString(),
-  } : null;
+  if (!proxied) return null;
+  const version = req.get('X-Client-TLS-Version');
+  return {
+    protocol: TLS_VERSIONS[version] ?? version,
+    certificateExpires: await readCertificateExpiry(req.hostname),
+  };
 }
 
 diagnosticsRouter.get('/diagnostics', async (req, res, next) => {

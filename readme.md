@@ -162,13 +162,7 @@ The application can be deployed using Docker:
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-SSL certificates should be placed in the `Keys/` directory:
-
-- `key.pem` - Private key
-- `pelnik_dev.crt` - Certificate
-- `pelnik_dev.ca-bundle` - CA bundle
-
-The HTTPS server only starts in production mode when certificates are present.
+The app listens on `127.0.0.1:3000` over plain HTTP. Put a reverse proxy in front of it to handle HTTPS; [deploy/caddy/personalsite.caddy](deploy/caddy/personalsite.caddy) is the Caddy config the live site uses.
 
 ## CI/CD
 

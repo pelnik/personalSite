@@ -43,6 +43,8 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      # The default, 127.0.0.1, isn't reachable from outside the container.
+      HTTP_HOST: 0.0.0.0
       DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/juicebox
       FITNESS_DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/fitness
       SCENTS_DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/scents
@@ -51,11 +53,8 @@ services:
       STRIPE_KEY: ${STRIPE_KEY:-}
       PROD_STRIPE_KEY: ${PROD_STRIPE_KEY:-}
     ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      # Mount SSL certificates (required for HTTPS)
-      - ./Keys:/app/Keys:ro
+      # Only for a reverse proxy on the same machine, which handles TLS.
+      - "127.0.0.1:3000:3000"
     depends_on:
       db:
         condition: service_healthy

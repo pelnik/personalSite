@@ -59,8 +59,8 @@ COPY --from=builder /app/build ./build
 COPY app.js server.js ./
 COPY src/api ./src/api
 
-# Production ports (HTTP: 80, HTTPS: 443)
-EXPOSE 80 443
+# Plain HTTP, for a reverse proxy that handles TLS
+EXPOSE 3000
 
 ENV NODE_ENV=production
 

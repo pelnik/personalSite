@@ -109,7 +109,6 @@ describe('GET /api/admin/diagnostics', () => {
         JWT_SECRET: true,
         STRIPE_KEY: expect.any(Boolean),
         ADMIN_TOKEN: expect.any(Boolean),
-        ACME_WEBROOT: expect.any(Boolean),
       },
       databasePools: expect.objectContaining({
         auth: { total: expect.any(Number), idle: expect.any(Number), waiting: expect.any(Number) },

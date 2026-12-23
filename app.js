@@ -10,24 +10,15 @@ const cors = require('cors');
 const apiRouter = require('./src/api');
 
 const app = express();
-// Read X-Forwarded-For and X-Forwarded-Proto only from a loopback peer: Caddy,
-// once the site runs behind it (#132). Clients connecting directly can't set
-// them. tests/support/apiApp.js must use the same setting.
+// Read X-Forwarded-For and X-Forwarded-Proto only from a loopback peer, i.e.
+// Caddy. Clients connecting directly can't set them. tests/support/apiApp.js
+// must use the same setting.
 app.set('trust proxy', 'loopback');
 app.use(cors());
 
 app.use(morgan('combined'));
 
 app.use('/api', apiRouter);
-
-// Let's Encrypt HTTP-01 challenges, written by `certbot --webroot`. Served from outside
-// build/, because the deploy's `rsync --delete` replaces build/. Unknown tokens get a 404
-// instead of the SPA fallback.
-const acmeWebroot = process.env.ACME_WEBROOT || '/var/www/certbot';
-app.use(
-  '/.well-known/acme-challenge',
-  express.static(path.join(acmeWebroot, '.well-known', 'acme-challenge'), { fallthrough: false })
-);
 
 // No redirect from /about to /about/ when build/about/ is a folder (it holds a
 // prerendered page): the fallback below serves /about itself.

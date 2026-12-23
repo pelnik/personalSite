@@ -40,9 +40,7 @@ GitHub secrets the deploy needs: `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `EC2_PRO
   - restart if memory passes 300 MB
   - 12 seconds for a graceful shutdown
   - timestamped logs
-- **Ports:** `server.js` serves HTTP on 80, and HTTPS on 443 with the certificates in `Keys/` (not in git; see [Certificates](#certificates)).
-  - Binding ports below 1024 as a non-root user needs a capability on the `node` binary. Check with `getcap $(which node)`.
-  - **Each new Node version needs this granted again** (see [Upgrading Node](#upgrading-node)), or the server can't bind 80 or 443.
+- **Ports:** Caddy on 80 and 443; the app on `127.0.0.1:3000`, reachable only from the server itself. See [Caddy](#caddy).
 - **`.env` in the project folder:**
   - `NODE_ENV=production` so destructive seed scripts refuse to run
   - `DATABASE_URL`, `FITNESS_DATABASE_URL`, `SCENTS_DATABASE_URL`, `AUTH_DATABASE_URL`, `CW_DATABASE_URL`
@@ -52,63 +50,29 @@ GitHub secrets the deploy needs: `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `EC2_PRO
   - `ADMIN_TOKEN` (optional; enables `/api/metrics`)
   - `METRICS_INTERVAL_MS` (optional)
 
-## Certificates
+## Caddy
 
-The site uses Let's Encrypt certificates, renewed by certbot (set up in #23):
+Caddy holds ports 80 and 443 and passes requests to the app on `127.0.0.1:3000`. It redirects HTTP to HTTPS and `www` to `pelnik.dev`, compresses responses, holds requests for up to 10 seconds while the app restarts, and then answers with a 503 page.
 
-- **Getting and renewing certificates:** `certbot --webroot` writes HTTP-01 challenge files to `/var/www/certbot`, and `app.js` serves them at `/.well-known/acme-challenge/`. Set `ACME_WEBROOT` to use another folder. The folder is outside `build/`, because the deploy's `rsync --delete` replaces `build/`.
-- **Installing a renewed certificate:** a certbot deploy hook, `/etc/letsencrypt/renewal-hooks/deploy/personalsite.sh`, copies the renewed files into `Keys/` under the names `server.js` reads, then runs `pm2 restart personalsite`. The restart keeps the settings from `ecosystem.config.js`.
-- **Checking:** `.github/workflows/cert-expiry.yml` checks the live certificate every Monday. It opens an issue if renewal looks stuck, and fails if it can't read the certificate at all. On the server, check with `sudo certbot renew --dry-run` and `systemctl list-timers | grep certbot`.
+- **Config:** the server's `/etc/caddy/Caddyfile` isn't in git, because this repo is public. It holds the global options and imports every site:
 
-## Moving to Caddy
+  ```caddyfile
+  {
+  	# Optional: an address for Let's Encrypt notices. Never commit it to the public repo.
+  	# email you@example.com
+  }
+  import /etc/caddy/sites/*.caddy
+  ```
 
-Not done yet (#132). Until these steps are run, Node serves HTTP and HTTPS itself, as described under [Certificates](#certificates). Afterwards, Caddy holds ports 80 and 443, gets and renews the certificates, and passes requests to Node on `127.0.0.1:3000`.
+  This site's part is `deploy/caddy/personalsite.caddy`, copied to `/etc/caddy/sites/`.
+- **Installing:** from Caddy's own apt repository (caddyserver.com/docs/install), because Ubuntu's package can lag behind. It runs as the `caddy` systemd service.
+- **Certificates:** Caddy gets them from Let's Encrypt and renews them with about a third of their lifetime left. Nothing needs restarting afterwards.
+- **Checking renewals:** `.github/workflows/cert-expiry.yml` checks the live certificate every Monday. It opens an issue if renewal looks stuck, and fails if it can't read the certificate at all. On the server:
 
-Run as `ubuntu` on EC2. Expect up to a minute of downtime around step 6.
-
-1. Check memory: run `free -m` and note what's available. Caddy uses roughly 20–40 MB.
-2. Install Caddy from Caddy's official apt repository, following the Debian/Ubuntu instructions at caddyserver.com/docs/install. Ubuntu's own package can lag behind. The package starts a default Caddy that fails to bind port 80, because Node holds it. That's expected. Run `sudo systemctl stop caddy`.
-3. Write `/etc/caddy/Caddyfile`:
-
-   ```caddyfile
-   {
-   	# Optional: an address for Let's Encrypt notices. Never commit it to the public repo.
-   	# email you@example.com
-   }
-   import /etc/caddy/sites/*.caddy
-   ```
-
-   Then `sudo mkdir -p /etc/caddy/sites && sudo cp deploy/caddy/personalsite.caddy /etc/caddy/sites/`, and run `caddy validate --config /etc/caddy/Caddyfile`.
-4. Stop certbot's renewals, which would now fail because Caddy holds port 80: `sudo systemctl disable --now certbot.timer`.
-5. Add to `.env`: `HTTP_HOST=127.0.0.1`, `HTTP_PORT=3000`, `HTTPS_PORT=off`.
-6. Run `source ~/.nvm/nvm.sh && pm2 restart personalsite && sudo systemctl enable --now caddy`. Node moves to `127.0.0.1:3000`, and Caddy takes 80/443 and obtains certificates within seconds.
-7. Verify every acceptance criterion in "Cutover acceptance criteria" below.
-   If `/diagnostics` shows the certificate expiry as "Unknown", it was probably opened before Caddy had its certificate. Wait a minute and reload the page.
-8. **Rollback**, if needed:
-   1. `sudo systemctl disable --now caddy`.
-   2. Remove the three `.env` lines.
-   3. `pm2 restart personalsite`.
-   4. `sudo systemctl enable --now certbot.timer && sudo certbot renew`.
-
-   Do the same before rolling the server back by hand to a commit from before these settings existed. That code always listens on ports 80 and 443, which Caddy holds. A failed deploy's automatic rollback doesn't need this.
-
-### Cutover acceptance criteria
-
-- `curl -sI http://pelnik.dev/` returns a 308 to `https://pelnik.dev/`.
-- `curl -sI https://www.pelnik.dev/about` returns a 301 to `https://pelnik.dev/about`.
-- `curl -s https://pelnik.dev/api/health` returns `"status":"ok"`.
-- `curl -sI -H 'Accept-Encoding: gzip' https://pelnik.dev/` shows `Content-Encoding: gzip` or `zstd`.
-- `/diagnostics` shows Matt's real public IP (not `127.0.0.1`), Secure "Yes", TLS `TLSv1.3`, a certificate expiry date, and HTTP version `2.0` or `3.0`.
-- `curl -m 3 http://<EC2 public IP>:3000/` fails: the app isn't reachable from outside.
-- Maintenance responses:
-  1. `pm2 stop personalsite`.
-  2. `curl -s -o /dev/null -w '%{http_code}' https://pelnik.dev/` returns `503` after about 10 seconds, and the page reads "Back shortly".
-  3. `curl -s https://pelnik.dev/api/health` returns the JSON error.
-  4. `pm2 start personalsite`.
-- The next deploy passes, with no proxy warning and no drift warning.
-- `free -m` still shows reasonable headroom. If available memory has dropped below about 50 MB, stop and tell the issue.
-
-Leave it running for at least a week before Part 2. Keep the gap under about three weeks: until Part 2, rolling back depends on certbot certificates that are no longer renewing.
+  ```bash
+  systemctl status caddy
+  journalctl -u caddy --since '7 days ago' | grep -i -E 'certificate|acme'
+  ```
 
 ### Updating the Caddy config
 
@@ -119,6 +83,25 @@ sudo cp deploy/caddy/personalsite.caddy /etc/caddy/sites/ && sudo systemctl relo
 ```
 
 A failed reload keeps the old config; check with `systemctl status caddy`.
+
+### Moving to Caddy
+
+Done (#132). Node used to serve HTTPS itself, with certificates from certbot.
+
+Clean up what that left on the server once the release that removed it has deployed. Run as `ubuntu`, from the project folder:
+
+1. Remove `HTTP_HOST`, `HTTP_PORT` and `HTTPS_PORT` from `.env`; the first two now match the defaults, and the third isn't used. Then run `source ~/.nvm/nvm.sh && pm2 restart personalsite && npm run health:check`.
+2. `sudo apt purge certbot && sudo rm -rf /etc/letsencrypt/renewal-hooks/deploy/personalsite.sh /var/www/certbot`
+3. Delete `Keys/` from the project folder.
+4. `sudo setcap -r "$(readlink -f "$(nvm which 24)")"`
+
+After step 1, rolling back by hand to a commit from before that release needs the three `.env` lines again. That code listens on ports 80 and 443 by default, which Caddy holds:
+
+```bash
+HTTP_HOST=127.0.0.1
+HTTP_PORT=3000
+HTTPS_PORT=off
+```
 
 ## One-time setup
 
@@ -195,7 +178,7 @@ Run these once on the server, as `ubuntu`, with nvm loaded (`source ~/.nvm/nvm.s
 
 ## Upgrading Node
 
-Do this on the server **before** merging a change to `.nvmrc`. The deploy only runs `nvm use`; it never installs Node, because a new Node binary also needs its port capability granted by hand. Run as `ubuntu`, replacing `24` with the new version:
+Do this on the server **before** merging a change to `.nvmrc`. The deploy only runs `nvm use`; it never installs Node. Run as `ubuntu`, replacing `24` with the new version:
 
 ```bash
 source ~/.nvm/nvm.sh
@@ -203,9 +186,6 @@ nvm install 24
 nvm use 24
 nvm alias default 24         # new shells (manual pm2 commands, pm2 startup) use it too
 npm install -g pm2           # global packages are per Node version
-
-# Let the new binary bind ports 80 and 443 as ubuntu
-sudo setcap 'cap_net_bind_service=+ep' "$(readlink -f "$(nvm which 24)")"
 
 # Restart PM2's daemon under the new Node; it brings the saved processes
 # back. (The app itself runs on the Node that ran `pm2 start`, set by
@@ -221,7 +201,7 @@ pm2 startup
 pm2 save
 ```
 
-Then merge the `.nvmrc` change. Deploys run `nvm use`, which now finds the new version. The certbot renewal hook (#23) already picks the newest nvm `pm2`, so it needs no change.
+Then merge the `.nvmrc` change. Deploys run `nvm use`, which now finds the new version.
 
 **To roll back:** run `nvm use <old version> && nvm alias default <old version> && pm2 update`, revert `.nvmrc`, and redo the `pm2 unstartup` and `pm2 startup` steps.
 

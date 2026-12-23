@@ -4,7 +4,7 @@ const { snapshot } = require('../metrics');
 
 const envNames = [
   'AUTH_DATABASE_URL', 'CW_DATABASE_URL', 'FITNESS_DATABASE_URL', 'DATABASE_URL',
-  'SCENTS_DATABASE_URL', 'JWT_SECRET', 'STRIPE_KEY', 'ADMIN_TOKEN', 'ACME_WEBROOT',
+  'SCENTS_DATABASE_URL', 'JWT_SECRET', 'STRIPE_KEY', 'ADMIN_TOKEN',
 ];
 
 async function adminDiagnostics(req, res, next) {
