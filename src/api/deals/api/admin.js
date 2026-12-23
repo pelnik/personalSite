@@ -2,13 +2,14 @@ const express = require('express');
 const { authenticate, requireAdmin } = require('../../auth');
 const {
   buildReport, searchListings, addVote, setIgnored, getTaskStatus, getInterests, saveInterest, deleteInterest, getStats, getRuns,
-  STATUS_FILTERS, SORT_ORDERS,
+  setPublic, STATUS_FILTERS, SORT_ORDERS,
 } = require('../db');
 const { CATEGORIES } = require('../lib/categories');
 const { fail, invalid } = require('../lib/fail');
 const { cleanInterest } = require('../lib/interest');
 const { getSources } = require('../lib/sources');
 const { isDay, isId, isTimeZone, queryInteger } = require('../lib/validate');
+const { clearShowcase } = require('./showcase');
 
 const REASONS = ['not_interested', 'too_expensive', 'bad_condition', 'too_far', 'have_one'];
 const notFound = fail('DealNotFoundError', 'No listing with that id');
@@ -60,6 +61,7 @@ dealsAdminRouter.post('/listings/:id/votes', async (req, res, next) => {
     if (!['up', 'down', 'cleared'].includes(value)) return next(invalid('value must be up, down or cleared'));
     if (reason !== null && (value !== 'down' || !REASONS.includes(reason))) return next(invalid('Invalid reason'));
     const vote = await addVote(req.itemId, value, reason);
+    clearShowcase();
     return vote ? res.send({ vote }) : next(notFound);
   } catch (error) { return next(error); }
 });
@@ -68,7 +70,19 @@ dealsAdminRouter.put('/listings/:id/ignored', async (req, res, next) => {
   try {
     const { ignored } = req.body;
     if (typeof ignored !== 'boolean') return next(invalid('ignored must be true or false'));
-    return await setIgnored(req.itemId, ignored) ? res.send({ ignored }) : next(notFound);
+    const found = await setIgnored(req.itemId, ignored);
+    clearShowcase();
+    return found ? res.send({ ignored }) : next(notFound);
+  } catch (error) { return next(error); }
+});
+
+dealsAdminRouter.put('/listings/:id/public', async (req, res, next) => {
+  try {
+    const { public: isPublic } = req.body;
+    if (![true, false, null].includes(isPublic)) return next(invalid('public must be true, false or null'));
+    const found = await setPublic(req.itemId, isPublic);
+    clearShowcase();
+    return found ? res.send({ public: isPublic }) : next(notFound);
   } catch (error) { return next(error); }
 });
 

@@ -54,7 +54,7 @@
 .deal-card-ignored .deal-error { grid-column: 1 / -1; }
 .deal-price { font-size: 1.1rem; font-weight: 700; }
 .deal-labels { display: flex; flex-wrap: wrap; gap: .4rem; }
-.deal-labels span { padding: .15rem .5rem; background: #deecff; font-size: .9rem; }
+.deal-labels span { display: inline-flex; align-items: center; padding: .15rem .5rem; background: #deecff; font-size: .9rem; }
 .deal-card :is(a, button) { scroll-margin-top: 5rem; }
 .deal-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
 .deal-error { color: #b42318; font-weight: 700; }
@@ -97,6 +97,14 @@
 .site-full-window .deals-page .run-none { background: #f0f2f0; color: #5a696d; }
 .site-full-window .deals-page .run-square[aria-pressed='true'] { border: 2px solid #20282c; }
 
+.deal-visibility { align-items: center; color: #46505c; }
+.deal-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; list-style: none; counter-reset: step; }
+.deal-steps li { padding: .75rem; border: 1px solid #a1a8b3; background: white; counter-increment: step; }
+.deal-steps strong { display: block; }
+.deal-steps strong::before { content: counter(step) '. '; }
+.deal-examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.deal-examples .deal-card { align-content: start; }
+
 .interest-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: 1rem; border: 1px solid #a1a8b3; background: white; }
 .interest-form > h2, .interest-form > .interest-wide { grid-column: 1 / -1; }
 .interest-form label { display: grid; align-content: start; gap: .25rem; font-weight: 600; }
@@ -108,7 +116,8 @@
 .interest-site input { width: 1.35rem; height: 1.35rem; }
 
 @media (max-width: 600px) {
-  .interest-form { grid-template-columns: minmax(0, 1fr); }
+  .interest-form, .deal-examples { grid-template-columns: minmax(0, 1fr); }
+  .deal-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-full-window .site-content-parent:has(.deals-page) { padding-inline: 1rem; }
   .deals-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

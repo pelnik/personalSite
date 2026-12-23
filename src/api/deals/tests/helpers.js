@@ -16,9 +16,10 @@ function useDealsEnv() {
   beforeEach(() => {
     process.env.DEALS_SYNC_TOKEN = SYNC_TOKEN;
     process.env.DEALS_SOURCES = 'gsa=www.gsaauctions.gov,shop=shop.example.com';
+    process.env.DEALS_SHOWCASE = 'true';
   });
   afterAll(() => {
-    for (const name of ['DEALS_SYNC_TOKEN', 'DEALS_SOURCES']) {
+    for (const name of ['DEALS_SYNC_TOKEN', 'DEALS_SOURCES', 'DEALS_SHOWCASE']) {
       // Assigning undefined would store the string "undefined".
       if (original[name] === undefined) delete process.env[name];
       else process.env[name] = original[name];
@@ -83,6 +84,20 @@ async function admin(method, path, body) {
   return api()[method](`/api/deals${path}`).set(auth(adminToken)).send(body);
 }
 
+// Records a report `hours` ago that showed these listings: { sourceId: pickedAs }.
+async function addReport(hours, picks, score = null) {
+  const { rows: [{ id }] } = await client.query(
+    "INSERT INTO reports (created_at) VALUES (now() - $1 * interval '1 hour') RETURNING id", [hours]
+  );
+  for (const [sourceId, pickedAs] of Object.entries(picks)) {
+    await client.query(
+      `INSERT INTO impressions (report_id, listing_id, repost_group_id, position, picked_as, score)
+       SELECT $1, id, repost_group_id, 1, $3, $4 FROM listings WHERE source_id = $2`,
+      [id, sourceId, pickedAs, score]
+    );
+  }
+}
+
 // Gives listings scores by source id: a number, or [score, interestScore].
 async function setScores(scores) {
   for (const [sourceId, value] of Object.entries(scores)) {
@@ -92,5 +107,5 @@ async function setScores(scores) {
 }
 
 module.exports = {
-  app, api, auth, login, admin, setScores, sync, upload, listing, auction, getRow, addVote, clearDeals, useDealsEnv, daysAgo, daysAhead, client, SYNC_TOKEN,
+  app, api, auth, login, admin, setScores, sync, upload, listing, auction, getRow, addVote, addReport, clearDeals, useDealsEnv, daysAgo, daysAhead, client, SYNC_TOKEN,
 };

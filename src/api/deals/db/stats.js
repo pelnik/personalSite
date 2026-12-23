@@ -181,4 +181,4 @@ async function getStats(days, timeZone) {
   };
 }
 
-module.exports = { getStats, getRuns };
+module.exports = { getStats, getRuns, getRange, countVotes, countVotesByPick, getAccuracy };

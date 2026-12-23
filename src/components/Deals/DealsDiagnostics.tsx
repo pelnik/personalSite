@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SiteContentContainer } from '..';
 import { useAuth } from '../Auth';
-import BarTable, { ENOUGH_VOTES } from './charts/BarTable';
-import ShareLines, { type SharePoint } from './charts/ShareLines';
+import BarTable from './charts/BarTable';
+import { AccuracyChart, PickChart } from './charts/RankingCharts';
 import StackedBars from './charts/StackedBars';
-import { formatShare, fullDay, stack, type Series } from './charts/series';
+import { fullDay, stack, VOTES, type Series } from './charts/series';
 import DealsHeading from './DealsHeading';
 import RunCalendar, { RESULTS, type RunDay } from './RunCalendar';
 import { errorMessage, getRuns, getStats, type CollectorRun, type DealsStats, type VoteCount } from './dealsApi';
@@ -13,20 +13,7 @@ import { formatDateTime, formatDuration, REASONS } from './format';
 import '../../css/deals.css';
 
 const RANGES = ['30', '90', '365'];
-const VOTES: Series[] = [
-  { key: 'up', label: 'Up', color: '#257de0' },
-  { key: 'down', label: 'Down', color: '#f47230' },
-];
 const IGNORED: Series = { key: 'ignored', label: 'Ignored', color: '#c5ccd2' };
-const PICKS: Series[] = [
-  { key: 'top', label: 'Top', color: '#257de0' },
-  { key: 'uncertain', label: 'Uncertain', color: '#00b894' },
-  { key: 'random', label: 'Random', color: '#f47230' },
-];
-const RANKINGS: Series[] = [
-  { key: 'claude', label: "Claude's rating", color: '#f47230' },
-  { key: 'model', label: 'The model', color: '#257de0' },
-];
 const LISTINGS: Series[] = [{ key: 'count', label: 'New listings', color: '#257de0' }];
 const THUMBS_DOWN: Series[] = [{ key: 'down', label: 'Thumbs down', color: '#f47230' }];
 
@@ -72,20 +59,6 @@ function Charts({ stats }: { stats: DealsStats }) {
   const voteRows = (counts: VoteCount[]) => counts.map(({ name, up, down }) => ({ name: name ?? '', values: { up, down } }));
   const reasonNames = new Map<string | null, string>(REASONS);
 
-  const pickPoints: SharePoint[] = weeks.map((week) => ({
-    bucket: week,
-    shares: Object.fromEntries(stats.votesByPick.filter((row) => row.week === week).map((row) => [row.pickedAs, {
-      value: row.up / row.votes, text: `${formatShare(row.up / row.votes)} of ${row.votes}`, faint: row.votes < ENOUGH_VOTES,
-    }])),
-  }));
-  const accuracyPoints: SharePoint[] = stats.accuracy.map(({ day, claude, model }) => ({
-    bucket: day,
-    shares: {
-      ...(claude !== null && { claude: { value: claude, text: claude.toFixed(2) } }),
-      ...(model !== null && { model: { value: model, text: model.toFixed(2) } }),
-    },
-  }));
-
   return (
     <>
       <h2>What&apos;s coming in?</h2>
@@ -106,10 +79,9 @@ function Charts({ stats }: { stats: DealsStats }) {
           .map(({ name, down }) => ({ name: reasonNames.get(name) ?? 'No reason given', values: { down } }))} />
 
       <h2>Is the ranking working?</h2>
-      <ShareLines title="Share liked, by how it was picked" unit="week" points={pickPoints} series={PICKS}
-        note={`Top picks should be well above random ones. Faded points have fewer than ${ENOUGH_VOTES} votes.`} />
-      <ShareLines title="Accuracy of each ranking" unit="day" points={accuracyPoints} series={RANKINGS}
-        format={(value) => value.toFixed(2)} reference={{ value: 0.5, label: 'Coin flip: 0.5' }}
+      <PickChart title="Share liked, by how it was picked" weeks={weeks} votes={stats.votesByPick}
+        note="Top picks should be well above random ones." />
+      <AccuracyChart title="Accuracy of each ranking" accuracy={stats.accuracy}
         note="How often a liked listing ranks above a disliked one. 1 is perfect." />
     </>
   );

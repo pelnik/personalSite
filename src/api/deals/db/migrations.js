@@ -129,4 +129,9 @@ module.exports = [{
       CREATE INDEX listings_ignored ON listings (ignored_at) INCLUDE (repost_group_id) WHERE ignored_at IS NOT NULL;
     `);
   },
+}, {
+  id: '004-public-listings',
+  async up(db) {
+    await db.query('ALTER TABLE listings ADD COLUMN public BOOLEAN');
+  },
 }];

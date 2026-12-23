@@ -20,6 +20,8 @@ export type Listing = {
   claudeNote: string | null;
   score: number | null;
   ignoredAt: string | null;
+  // Whether the public page may show it; null leaves that to the default rule.
+  public: boolean | null;
   vote: Vote | null;
 };
 
@@ -92,13 +94,26 @@ export type DealsStats = {
   accuracy: { day: string; claude: number | null; model: number | null }[];
 };
 
-async function request<T>(token: string, path: string, method = 'GET', body?: object): Promise<T> {
+// What anyone can see at /deal-finder. A chart without enough data is null.
+export type Showcase = {
+  votes: number;
+  takeover: string | null;
+  recent: (Pick<Listing, 'priceType' | 'priceCents' | 'valueCents' | 'score'> & {
+    title: string; category: string | null; vote: Vote['value'];
+  })[];
+  funnel: { collected: number; opened: number; shown: number; liked: number } | null;
+  learning: { weeks: string[]; votes: DealsStats['votesByPick'] } | null;
+  likes: { name: string; up: number; down: number }[] | null;
+  accuracy: DealsStats['accuracy'] | null;
+};
+
+async function request<T>(token: string | null, path: string, method = 'GET', body?: object): Promise<T> {
   let response: Response;
   let data;
   try {
     response = await fetch(`/api/deals${path}`, {
       method,
-      headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) },
+      headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body && { 'Content-Type': 'application/json' }) },
       body: body && JSON.stringify(body),
     });
     data = await response.json();
@@ -134,3 +149,6 @@ export const saveVote = (token: string, id: number, vote: Vote | null) =>
   request(token, `/listings/${id}/votes`, 'POST', vote ?? { value: 'cleared' });
 export const saveIgnored = (token: string, id: number, ignored: boolean) =>
   request(token, `/listings/${id}/ignored`, 'PUT', { ignored });
+export const savePublic = (token: string, id: number, isPublic: boolean | null) =>
+  request(token, `/listings/${id}/public`, 'PUT', { public: isPublic });
+export const getShowcase = () => request<{ showcase: Showcase | null }>(null, '/showcase');

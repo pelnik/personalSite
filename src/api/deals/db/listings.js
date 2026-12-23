@@ -12,7 +12,7 @@ const LISTING_COLUMNS = `
   l.size, l.department, l.found_by_browsing AS "foundByBrowsing",
   l.auction_ends_at AS "auctionEndsAt", l.first_seen_at AS "firstSeenAt",
   l.last_seen_at AS "lastSeenAt", l.opened_at AS "openedAt",
-  l.repost_group_id AS "repostGroupId", l.ignored_at AS "ignoredAt",
+  l.repost_group_id AS "repostGroupId", l.ignored_at AS "ignoredAt", l.public,
   l.score, l.interest_score AS "interestScore", l.offer_score AS "offerScore"`;
 
 // An auction is open until it ends. Anything else has no end date, so it

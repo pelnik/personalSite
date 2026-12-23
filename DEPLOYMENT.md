@@ -51,6 +51,7 @@ GitHub secrets the deploy needs: `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `EC2_PRO
   - `CW_SHOWCASE_USERNAME` (optional). Set it to the account that opted to share its CW practice summaries, then restart the app. Without it, or until the account has completed practices, the showcase is hidden.
   - `ADMIN_TOKEN` (optional; enables `/api/metrics`)
   - `DEALS_SYNC_TOKEN` (optional; lets the deal finder's script upload to `/api/deals/sync`) and `DEALS_SOURCES` (the sites its listings can come from, as `name=host`, separated by commas)
+  - `DEALS_SHOWCASE` (optional). Set it to `true` to show rated listings and charts to everyone at `/deal-finder`, then restart the app. Without it, the page shows only a description.
   - `METRICS_INTERVAL_MS` (optional)
 
 ## Certificates

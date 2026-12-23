@@ -1,6 +1,11 @@
 export type Series = { key: string; label: string; color: string };
 export type Point = { bucket: string; values: Record<string, number> };
 
+export const VOTES: Series[] = [
+  { key: 'up', label: 'Up', color: '#257de0' },
+  { key: 'down', label: 'Down', color: '#f47230' },
+];
+
 // Checked for color blindness in this order, so neighbors in a stack stay apart.
 const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2'];
 const REST = { key: 'rest', label: 'Everything else', color: '#8a949c' };

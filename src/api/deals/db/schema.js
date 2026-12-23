@@ -43,6 +43,8 @@ async function createDealsTables(db = client) {
       size TEXT,
       department TEXT CHECK (department IN ('mens', 'womens', 'kids')),
       found_by_browsing BOOLEAN NOT NULL DEFAULT false,
+      -- Whether the public page may show it; null leaves that to the rule in showcase.js.
+      public BOOLEAN,
       UNIQUE (source, source_id)
     );
     CREATE INDEX IF NOT EXISTS listings_repost ON listings (source, title_key, location);

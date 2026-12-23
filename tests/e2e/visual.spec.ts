@@ -1,4 +1,5 @@
 import { test, expect, loginAs } from './fixtures';
+import { showcase } from './fixtures/showcase';
 import type { Page, Locator } from '@playwright/test';
 
 // Full-page screenshots of every page, compared against baselines taken from
@@ -107,6 +108,19 @@ test('deals', async ({ page }) => {
   await expect(page.getByRole('article')).toHaveCount(25);
   await waitUntilSettled(page);
   await expect(page).toHaveScreenshot('deals.png', { fullPage: true, mask: [page.getByRole('article').locator('time')] });
+});
+
+test('deal-finder', async ({ page }) => {
+  // Fixed numbers and dates, so the charts look the same every day.
+  await page.route('**/api/deals/showcase', (route) => route.fulfill({ json: { showcase } }));
+  await page.goto('/deal-finder');
+  await expect(page.locator('svg.recharts-surface')).toHaveCount(2);
+  // The page scrolls inside its own box, which `fullPage` doesn't see (#177),
+  // so make the window tall enough for all of it.
+  const height = await page.locator('.site-full-window').evaluate((root) => root.scrollHeight);
+  await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height });
+  await waitUntilSettled(page);
+  await expect(page).toHaveScreenshot('deal-finder.png');
 });
 
 test('menu-open', async ({ page }) => {

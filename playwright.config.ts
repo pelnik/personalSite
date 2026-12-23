@@ -67,6 +67,7 @@ export default defineConfig({
       JWT_SECRET: process.env.JWT_SECRET || 'e2e-jwt-secret',
       CW_SHOWCASE_USERNAME: 'sandra',
       DEALS_SOURCES: 'gsa=www.gsaauctions.gov,shop=shop.example.com',
+      DEALS_SHOWCASE: 'true',
       ACME_WEBROOT: 'tests/e2e/fixtures/acme',
     },
     stdout: 'ignore',
