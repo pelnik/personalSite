@@ -18,7 +18,8 @@ services:
   # PostgreSQL Database
   # ---------------------------------------------------------------------------
   db:
-    image: postgres:16-alpine
+    # Same major version as production and CI (.github/workflows/ci.yml).
+    image: postgres:18-alpine
     container_name: personalsite-db
     environment:
       # WARNING: Development only - DO NOT use in production
@@ -27,7 +28,10 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Postgres 18's image keeps its data in a folder per version under this
+      # path. The older postgres_data volume holds Postgres 16 data, which 18
+      # can't read; readme.md has the steps to move it.
+      - postgres_data_18:/var/lib/postgresql
       - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
@@ -70,4 +74,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  postgres_data:
+  postgres_data_18:

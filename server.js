@@ -7,14 +7,11 @@ const app = require('./app');
 const { endAllPools } = require('./src/api/createPool');
 const { startMetricsLog } = require('./src/api/metrics');
 const { ensureDbInitialized } = require('./src/api/fitness-tracker/db/seedData');
+const { listenConfig } = require('./src/api/listenConfig');
 
-let PORT = 80;
-let sshPORT = 443;
-
-if (process.env.NODE_ENV === 'development') {
-  PORT = Number(process.env.HTTP_PORT) || 3000;
-  sshPORT = 3443;
-}
+const { host, httpPort, httpsPort } = listenConfig();
+// "127.0.0.1:3000", or just "80" when listening on every interface.
+const where = (port) => (host ? `${host}:${port}` : `${port}`);
 
 if (process.env.NODE_ENV === 'development') {
   ensureDbInitialized();
@@ -24,13 +21,13 @@ const server = http.createServer(app);
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
     // Another clone's server may own it, so don't suggest killing it.
-    console.error(`Port ${PORT} is already in use. "lsof -i :${PORT}" shows which process has it.`);
+    console.error(`Port ${httpPort} is already in use. "lsof -i :${httpPort}" shows which process has it.`);
     process.exit(1);
   }
   throw err;
 });
-server.listen(PORT, () => {
-  console.log(`http server listening on ${PORT}`);
+server.listen(httpPort, host, () => {
+  console.log(`http server listening on ${where(httpPort)}`);
 });
 
 const servers = [server];
@@ -46,16 +43,17 @@ if (!Number.isFinite(metricsIntervalMs)) {
   startMetricsLog(metricsIntervalMs);
 }
 
-// Only start HTTPS server in production with SSL certs
-if (process.env.NODE_ENV === 'production') {
+// HTTPS only in production, and only when it isn't behind a proxy that
+// terminates TLS (HTTPS_PORT=off).
+if (process.env.NODE_ENV === 'production' && httpsPort !== null) {
   try {
     const options = {
       key: fs.readFileSync('Keys/key.pem'),
       cert: fs.readFileSync('Keys/pelnik_dev.crt'),
       ca: fs.readFileSync('Keys/pelnik_dev.ca-bundle'),
     };
-    const httpsServer = https.createServer(options, app).listen(sshPORT, () => {
-      console.log(`https server listening on ${sshPORT}`);
+    const httpsServer = https.createServer(options, app).listen(httpsPort, host, () => {
+      console.log(`https server listening on ${where(httpsPort)}`);
     });
     servers.push(httpsServer);
   } catch {

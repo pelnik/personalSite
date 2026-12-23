@@ -29,10 +29,12 @@ async function seed() {
   await ensureTestDatabases();
   const { endAllPools } = require('../../src/api/createPool');
   const { migrateAll } = require('../../src/api/migrations');
-  const { rebuildDB: rebuildAuth, getAccountByUsername, createAccount, setAdmin } = require('../../src/api/auth/db');
+  const { rebuildDB: rebuildAuth, seedAccounts, getAccountByUsername, createAccount, setAdmin } = require('../../src/api/auth/db');
   const juicebox = require('../../src/api/juicebox/db/seed');
   const fitness = require('../../src/api/fitness-tracker/db/seedData');
   const cw = require('../../src/api/cw/db');
+  const { createFixtures: createScentsFixtures } = require('../../src/api/scents/tests/fixtures');
+  const scentsClient = require('../../src/api/scents/db/client');
   try {
     await rebuildAuth();
     await createAccount({ username: 'e2e-admin', password: 'adminpass1' });
@@ -42,6 +44,15 @@ async function seed() {
     await seedShowcase(cw, getAccountByUsername);
     await juicebox.rebuildDB();
     await fitness.rebuildDB();
+    // Before migrateAll(), because it stamps the scents migrations: run on these
+    // tables, 002-shared-accounts would drop the profiles. The real scents seed
+    // calls Stripe, so never run it here.
+    await createScentsFixtures(await seedAccounts());
+    // A second size of Blue Jasmine, so the store shows a size selector.
+    await scentsClient.query(`
+      INSERT INTO products(name, description, price, pic_url, size, inventory, category_id, color, fragrance, stripe_product_id, stripe_price_id)
+      VALUES ('Blue Jasmine', 'Floral and green', '$14.99', '/Media/Candle 1.jpg', 'M', 4, 1, 'Blue', 'Jasmine', 'prod_fixture_4', 'price_fixture_4');
+    `);
     await migrateAll();
   } finally {
     await endAllPools();

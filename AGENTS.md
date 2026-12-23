@@ -16,13 +16,14 @@ If you are running as one of them, the parts about that role apply to you. Other
 Where things are (the code is the source of truth for the details):
 
 - `app.js` builds the Express app: it mounts `/api`, serves `build/`, answers 404 for any other path with a file extension, then sends every other path its prerendered page (listed in `build/prerendered.json`) or the empty app shell, `build/spa.html`. **New routes must be registered before that fallback**, or the SPA swallows them. `server.js` only listens on the ports and shuts down gracefully; tests load `app.js` directly.
-- `src/api/<module>/{api,db,tests}`: one module per API, mounted in `src/api/index.js`. Modules: `auth` (`/api/auth`), `cw` (`/api/cw`), `fitness-tracker` (`/api/fitness`), `juicebox` and `scents` (the backend for the Netlify storefront). Each has its own Postgres database: `AUTH_DATABASE_URL`, `CW_DATABASE_URL`, `FITNESS_DATABASE_URL`, `DATABASE_URL` (juicebox) and `SCENTS_DATABASE_URL`. Database pools are only created through `src/api/createPool.js`.
+- `src/api/<module>/{api,db,tests}`: one module per API, mounted in `src/api/index.js`. Modules: `auth` (`/api/auth`), `cw` (`/api/cw`), `fitness-tracker` (`/api/fitness`), `juicebox` and `scents` (the Makes Scents store's API, also used by the storefront's Netlify copy until it's retired). Each has its own Postgres database: `AUTH_DATABASE_URL`, `CW_DATABASE_URL`, `FITNESS_DATABASE_URL`, `DATABASE_URL` (juicebox) and `SCENTS_DATABASE_URL`. Database pools are only created through `src/api/createPool.js`.
 - `src/api/health.js` serves `GET /api/health` (every database; 503 if one is down) and `GET /api/metrics` (memory snapshot; 404 unless `ADMIN_TOKEN` is set). `server.js` logs the same snapshot as one JSON line every 5 minutes, and `npm run metrics:report <log>` summarizes them.
 - `src/api/admin/` serves `/api/admin` for the `/admin` page. The router uses `authenticate()` and `requireAdmin` and logs actions as JSON lines with `type: "admin"`.
 - `src/api/diagnostics.js` serves `GET /api/diagnostics` for the `/diagnostics` page. This endpoint is public. Admin details are served by `/api/admin/diagnostics` and shown on the `/admin` page.
+- `deploy/caddy/personalsite.caddy` is this site's Caddy site block; the server's main Caddyfile imports it. Nothing private goes in it. The server moves to Caddy in #132 (`DEPLOYMENT.md`, "Moving to Caddy").
 - The frontend is built with Vite (`vite.config.mts`). `index.html` at the project root loads `src/index.tsx`, and `public/` is copied to `build/` as-is. `llms.txt` is the exception: a Vite plugin builds it from `src/llms.txt` and the links in `src/components/Utilities/stats_links.ts`.
 - After `vite build`, `scripts/prerender.mjs` loads `/`, `/about` and `/about/stats` in headless Chromium and saves their rendered HTML, with a title, description and canonical link, so crawlers that don't run JavaScript see the content. React renders over it in the browser as usual. To prerender another page, add it to `ROUTES` in that script. Building needs Playwright's Chromium (`npx playwright install chromium`).
-- `src/components/` holds the site's pages. `src/fullReactProjects/` holds the three demo apps from earlier projects (fitness, juicebox, stranger).
+- `src/components/` holds the site's pages. `src/fullReactProjects/` holds the four demo apps from earlier projects (fitness, juicebox, scents, stranger).
 
 ---
 
@@ -30,8 +31,6 @@ Where things are (the code is the source of truth for the details):
 
 ```bash
 docker compose up db -d --no-recreate   # local Postgres, shared by every clone
-# Existing Docker volumes need these once: docker compose exec db createdb -U postgres auth
-# docker compose exec db createdb -U postgres cw
 npm run seed:all          # seed all databases (local only; seed scripts refuse to run with NODE_ENV=production)
 npm run dev               # Express on 3000 + Vite dev server on 3001
 npm run build             # compile the frontend to build/ and prerender pages
@@ -53,6 +52,7 @@ Copy `.env.example` to `.env`. `JWT_SECRET` is shared by juicebox and fitness au
 Matt often has several agents working at once, each in its own clone or worktree of this repo. They share one Postgres container and the machine's ports.
 
 - `docker compose up db -d --no-recreate` from any clone starts that one container, or does nothing if it's already running. Always pass `--no-recreate`: the `init-db.sql` mount path differs in each clone, so without it Compose restarts the container under everyone else. Never run `docker compose down` or remove the container: other agents are using it, and `down -v` deletes every database.
+- That container runs Postgres 18, like production and CI. A container created before the upgrade still runs 16, and `--no-recreate` keeps it. Moving its data to 18 replaces the container for everyone, so only do it when Matt asks (steps in `readme.md`).
 - Never kill a process you didn't start. If a port is taken, another agent's server probably has it. Wait, or tell Matt.
 - Test databases are separate for each checkout. `npm run test:db:clean` drops every checkout's test databases, so don't run it while another agent is testing.
 - Before creating a branch, check that the name is free: `git ls-remote --heads origin <name>`. Never push to a branch another agent is working on.
@@ -79,6 +79,7 @@ npm run test:db:clean         # drop every checkout's test and e2e databases
 - **Safety:**
   - Test setup refuses to drop tables unless the database host is local.
   - Stripe is stubbed and given a dummy key. The scents seed archives every product in whatever Stripe account it's given.
+- **Client tools:** `restoreBackups.spec.js` runs `pg_dump`, `pg_restore` and `psql`, and `pg_dump` fails if it's older than the server. Without them on the `PATH`, those tests are skipped.
 - **Known bugs:** tests named `KNOWN BUG: …` pin current buggy behavior on purpose. When fixing one, update that test in the same change.
 
 **Before pushing** a branch or opening a PR, with local Postgres running (`docker compose up db -d --no-recreate`), run:

@@ -10,15 +10,15 @@ const cors = require('cors');
 const apiRouter = require('./src/api');
 
 const app = express();
+// Read X-Forwarded-For and X-Forwarded-Proto only from a loopback peer: Caddy,
+// once the site runs behind it (#132). Clients connecting directly can't set
+// them. tests/support/apiApp.js must use the same setting.
+app.set('trust proxy', 'loopback');
 app.use(cors());
 
 app.use(morgan('combined'));
 
 app.use('/api', apiRouter);
-
-app.get('/scents', (req, res) => {
-  res.redirect('https://makes-scents-store.netlify.app/');
-});
 
 // Let's Encrypt HTTP-01 challenges, written by `certbot --webroot`. Served from outside
 // build/, because the deploy's `rsync --delete` replaces build/. Unknown tokens get a 404
