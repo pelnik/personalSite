@@ -1,7 +1,8 @@
-// Resets demo data before the e2e server starts. CW history is isolated to
-// this checkout's e2e database and is rebuilt only there.
+// Resets demo data before the e2e server starts. CW history and deals are
+// isolated to this checkout's e2e databases and are rebuilt only there.
 require('./e2eEnv');
 const { ensureTestDatabases } = require('../support/testDatabases');
+const { seedDeals } = require('./seedDeals');
 
 async function seedShowcase(cw, getAccountByUsername) {
   const account = await getAccountByUsername('sandra');
@@ -33,6 +34,7 @@ async function seed() {
   const juicebox = require('../../src/api/juicebox/db/seed');
   const fitness = require('../../src/api/fitness-tracker/db/seedData');
   const cw = require('../../src/api/cw/db');
+  const deals = require('../../src/api/deals/db');
   const { createFixtures: createScentsFixtures } = require('../../src/api/scents/tests/fixtures');
   const scentsClient = require('../../src/api/scents/db/client');
   try {
@@ -42,6 +44,7 @@ async function seed() {
     await cw.dropCwTables();
     await cw.createCwTables();
     await seedShowcase(cw, getAccountByUsername);
+    await seedDeals(deals);
     await juicebox.rebuildDB();
     await fitness.rebuildDB();
     // Before migrateAll(), because it stamps the scents migrations: run on these

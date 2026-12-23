@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loginAs } from './fixtures';
 import type { Page, Locator } from '@playwright/test';
 
 // Full-page screenshots of every page, compared against baselines taken from
@@ -99,6 +99,14 @@ test('cw-showcase', async ({ page }) => {
   }
   await heading.evaluate((element) => element.scrollIntoView({ block: 'start' }));
   await expect(page).toHaveScreenshot('cw-showcase.png');
+});
+
+test('deals', async ({ page }) => {
+  await loginAs(page, 'e2e-admin', 'adminpass1');
+  await page.goto('/deals/all?sort=price');
+  await expect(page.getByRole('article')).toHaveCount(25);
+  await waitUntilSettled(page);
+  await expect(page).toHaveScreenshot('deals.png', { fullPage: true, mask: [page.getByRole('article').locator('time')] });
 });
 
 test('menu-open', async ({ page }) => {
