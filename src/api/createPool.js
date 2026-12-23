@@ -6,10 +6,12 @@ const pools = new Map();
 
 // One pool per database for the life of the process. pg.Pool already drops a
 // broken idle client and opens a fresh one on the next query, so an idle
-// client error only needs logging, not a new pool.
-function createPool(name, connectionString) {
+// client error only needs logging, not a new pool. `options` are Postgres
+// settings for each connection, such as '-c jit=off'.
+function createPool(name, connectionString, options) {
   const pool = new Pool({
     connectionString,
+    options,
     ssl:
       process.env.NODE_ENV === 'production'
         ? { rejectUnauthorized: false }

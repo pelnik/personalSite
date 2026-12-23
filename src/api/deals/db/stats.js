@@ -17,10 +17,10 @@ async function getRange(days, timeZone) {
 }
 
 // A listing's own category, or else that of the first interest that found it.
-const CATEGORY = `COALESCE(l.category, (
-  SELECT i.category FROM listing_interests link JOIN interests i ON i.id = link.interest_id
-  WHERE link.listing_id = l.id ORDER BY i.id LIMIT 1
-), 'Unsorted')`;
+const CATEGORY = "COALESCE(l.category, i.category, 'Unsorted')";
+const FIRST_INTEREST = `LEFT JOIN interests i ON i.id = (
+  SELECT min(interest_id) FROM listing_interests WHERE listing_id = l.id AND l.category IS NULL
+)`;
 
 // Each listing's latest vote counts, on the day it was made.
 const COUNTED_VOTES = `
@@ -28,7 +28,7 @@ const COUNTED_VOTES = `
     SELECT vote.*, l.source, l.repost_group_id, ${CATEGORY} AS category,
       date_trunc('week', vote.created_at AT TIME ZONE $1)::date AS week
     FROM (SELECT DISTINCT ON (listing_id) * FROM votes ORDER BY listing_id, id DESC) vote
-    JOIN listings l ON l.id = vote.listing_id
+    JOIN listings l ON l.id = vote.listing_id ${FIRST_INTEREST}
     WHERE vote.value <> 'cleared' AND vote.created_at >= $2
   )`;
 
@@ -73,7 +73,7 @@ async function getRuns({ day, task, timeZone }) {
 async function countNewListings(by, unit, timeZone, start) {
   const { rows } = await client.query(
     `SELECT date_trunc('${unit}', l.first_seen_at AT TIME ZONE $1)::date::text AS bucket, ${by} AS name, count(*)::int
-     FROM listings l WHERE l.first_seen_at >= $2
+     FROM listings l ${FIRST_INTEREST} WHERE l.first_seen_at >= $2
      GROUP BY 1, 2 ORDER BY 1, 2`,
     [timeZone, start]
   );

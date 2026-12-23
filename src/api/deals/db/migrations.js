@@ -121,4 +121,12 @@ module.exports = [{
       CREATE INDEX listing_interests_interest ON listing_interests (interest_id);
     `);
   },
+}, {
+  id: '003-stats-indexes',
+  async up(db) {
+    await db.query(`
+      CREATE INDEX listings_new ON listings (first_seen_at) INCLUDE (id, source, category, found_by_browsing);
+      CREATE INDEX listings_ignored ON listings (ignored_at) INCLUDE (repost_group_id) WHERE ignored_at IS NOT NULL;
+    `);
+  },
 }];

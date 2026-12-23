@@ -1,4 +1,12 @@
-import type { Listing } from './dealsApi';
+import type { Listing, VoteReason } from './dealsApi';
+
+export const REASONS: [VoteReason, string][] = [
+  ['not_interested', 'Not interested'],
+  ['too_expensive', 'Too expensive'],
+  ['bad_condition', 'Bad condition'],
+  ['too_far', 'Too far'],
+  ['have_one', 'Have one'],
+];
 
 export function formatCents(cents: number) {
   return (cents / 100).toLocaleString('en-US', {
@@ -37,4 +45,11 @@ export function formatAgo(iso: string) {
   if (minutes < 60) return relative.format(-minutes, 'minute');
   if (minutes < 48 * 60) return relative.format(-Math.round(minutes / 60), 'hour');
   return relative.format(-Math.round(minutes / 60 / 24), 'day');
+}
+
+export function formatDuration(startedAt: string, finishedAt: string) {
+  const seconds = Math.round((Date.parse(finishedAt) - Date.parse(startedAt)) / 1000);
+  if (seconds < 90) return `${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+  return minutes < 90 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`;
 }
