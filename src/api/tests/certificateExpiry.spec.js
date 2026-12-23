@@ -58,6 +58,30 @@ describe('readCertificateExpiry', () => {
     now.mockRestore();
   });
 
+  it('caches a failed read for a minute, then tries again', async () => {
+    const closed = net.createServer();
+    const closedPort = await listen(closed);
+    await close(closed);
+    const start = Date.now();
+    const now = jest.spyOn(Date, 'now').mockReturnValue(start);
+    const server = tls.createServer(credentials);
+
+    try {
+      expect(await readCertificateExpiry('example.test', { port: closedPort })).toBeNull();
+
+      // The certificate can be read now, but the failure is still cached.
+      const port = await listen(server);
+      now.mockReturnValue(start + 60 * 1000 - 1);
+      expect(await readCertificateExpiry('example.test', { port })).toBeNull();
+
+      now.mockReturnValue(start + 60 * 1000);
+      expect(await readCertificateExpiry('example.test', { port })).toBe(expires);
+    } finally {
+      now.mockRestore();
+      await close(server);
+    }
+  });
+
   it('resolves to null when the port refuses the connection', async () => {
     const server = net.createServer();
     const port = await listen(server);
