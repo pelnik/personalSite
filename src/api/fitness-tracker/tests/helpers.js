@@ -67,13 +67,6 @@ async function createUserWithRoutines() {
   return { user, publicRoutine, privateRoutine, activities, routineActivities, privateRoutineActivity };
 }
 
-// The tests/api specs still use this. Part 2 of #73 rewrites them on
-// createTestUser and removes it.
-async function createFakeUserWithToken(prefix) {
-  const { token, ...fakeUser } = await createTestUser(prefix);
-  return { fakeUser, token };
-}
-
 module.exports = {
   api,
   auth,
@@ -83,5 +76,4 @@ module.exports = {
   createTestRoutine,
   addTestActivity,
   createUserWithRoutines,
-  createFakeUserWithToken,
 };

@@ -1,12 +1,7 @@
-/**
- * Routes answer a named not-found error for a missing row or an id that
- * can't name one, instead of a TypeError or a raw database error (#69).
- */
-const { randomUUID } = require('node:crypto');
-const request = require('supertest');
-const app = require('../testApp');
-const { createFakeUserWithToken } = require('../helpers');
-const { addActivityToRoutine, createActivity, createRoutine, getRoutineActivityById } = require('../../db');
+// Routes answer a named not-found error for a missing row or an id that
+// can't name one, instead of a TypeError or a raw database error (#69).
+const { getRoutineActivityById } = require('../../db');
+const { api, auth, createTestUser, createTestActivity, createTestRoutine, addTestActivity } = require('../helpers');
 
 const routineNotExist = { name: 'RoutineNotExist', message: "Routine doesn't exist" };
 const routineActivityNotExist = {
@@ -22,11 +17,11 @@ const badIds = ['999999999', 'abc', '1.5', '0', '2147483648'];
 let token;
 
 beforeAll(async () => {
-  ({ token } = await createFakeUserWithToken('missing-rows'));
+  ({ token } = await createTestUser());
 });
 
 function send(method, path, body = {}) {
-  return request(app)[method](`/api/fitness${path}`).set('Authorization', `Bearer ${token}`).send(body);
+  return api()[method](`/api/fitness${path}`).set(auth(token)).send(body);
 }
 
 describe.each(badIds)('id %s', (id) => {
@@ -61,7 +56,7 @@ describe.each(badIds)('id %s', (id) => {
   });
 
   it('GET /activities/:id/routines returns a 400 ActivityNotExist', async () => {
-    const res = await request(app).get(`/api/fitness/activities/${id}/routines`);
+    const res = await api().get(`/api/fitness/activities/${id}/routines`);
     expect(res.status).toBe(400);
     expect(res.body).toEqual(activityNotExist);
   });
@@ -75,16 +70,10 @@ it.each(['abc', '2147483648'])('POST /routines/%s/activities returns a 400 Routi
 
 describe("another user's routine activity", () => {
   async function createRoutineActivity() {
-    const owner = await createFakeUserWithToken('routine-activity-owner');
-    const routine = await createRoutine({
-      creatorId: owner.fakeUser.id,
-      // Private, so it can't race the GET /routines test that lists public routines.
-      isPublic: false,
-      name: `routine ${randomUUID()}`,
-      goal: 'goal',
-    });
-    const activity = await createActivity({ name: `activity ${randomUUID()}`, description: 'description' });
-    return addActivityToRoutine({ routineId: routine.id, activityId: activity.id, count: 1, duration: 1 });
+    const owner = await createTestUser();
+    // Private, so it can't race tests that list public routines.
+    const routine = await createTestRoutine(owner.id, { isPublic: false });
+    return addTestActivity(routine.id, (await createTestActivity()).id, { count: 1, duration: 1 });
   }
 
   const notTheCreator = {
