@@ -114,6 +114,8 @@ done
 
 To go back, run `docker rm -f personalsite-db`, then `docker compose up db -d` from a checkout that still has the Postgres 16 file. Once you're happy with Postgres 18, delete the dumps and the old volume (`docker volume rm personalsite_postgres_data`).
 
+Until the old volume is deleted, recreating the container from a checkout older than this change switches everyone back to the Postgres 16 data, and anything saved after that goes there. Always pass `--no-recreate`, and delete the old volume soon after the move.
+
 ## NPM Scripts
 
 | Script | Description |
