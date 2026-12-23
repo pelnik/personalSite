@@ -11,5 +11,6 @@ export { default as AboutStats } from './AboutStats';
 export { default as ProjectWrapper } from './Utilities/ProjectWrapper';
 export { default as ProjectDescription } from './Utilities/ProjectDescription';
 export { default as ProjectImages } from './Utilities/ProjectImages';
+export { default as Picture } from './Utilities/Picture';
 export { default as NotFound } from './NotFound/NotFound';
 export { default as ButtonSpecial } from './Utilities/ButtonSpecial';

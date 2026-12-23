@@ -1,9 +1,24 @@
+import cwTrainer from '../../assets/photos/cw-trainer.jpg?photo';
+import zooClicker from '../../assets/photos/zoo-clicker.jpg?photo';
+import fitnessFrontEnd from '../../assets/photos/fitness-front-end.jpg?photo';
+import fitness2 from '../../assets/photos/fitness-2.jpg?photo';
+import scentsFrontEnd from '../../assets/photos/scents-front-end.jpg?photo';
+import scents2 from '../../assets/photos/scents-2.jpg?photo';
+import scents3 from '../../assets/photos/scents-3.jpg?photo';
+import snake from '../../assets/photos/snake.png?photo';
+import juiceboxFrontEnd from '../../assets/photos/juicebox-front-end.jpg?photo';
+import juicebox2 from '../../assets/photos/juicebox-2.jpg?photo';
+import strangersThings from '../../assets/photos/strangers-things.png?photo';
+import fitnessBackEnd from '../../assets/photos/fitness-back-end.jpg?photo';
+import juiceboxBackEnd from '../../assets/photos/juicebox-back-end.jpg?photo';
+import deucesWild from '../../assets/photos/deuces-wild.jpg?photo';
+
 export const portfolio_list = [
   {
     "id": 101,
     "img": [
       {
-        "url": "/Media/main/cw-trainer.jpg",
+        photo: cwTrainer,
         "alt": "CW Trainer checked result with marked errors and accuracy history chart"
       }
     ],
@@ -19,7 +34,7 @@ export const portfolio_list = [
     "id": 100,
     "img": [
       {
-        "url": "/Media/main/Zoo Clicker.jpg",
+        photo: zooClicker,
         "alt": "Zoo clicker game screenshot"
       }
     ],
@@ -35,11 +50,11 @@ export const portfolio_list = [
     "id": 98,
     "img": [
       {
-        "url": "/Media/main/fitness-front-end.jpg",
+        photo: fitnessFrontEnd,
         "alt": "fitness tracker front end screenshot"
       },
       {
-        "url": "/Media/main/fitness2.jpg",
+        photo: fitness2,
         "alt": "fitness tracker activities"
       }
     ],
@@ -56,15 +71,15 @@ export const portfolio_list = [
     "id": 96,
     "img": [
       {
-        "url": "/Media/main/project_scents_front.jpg",
+        photo: scentsFrontEnd,
         "alt": "makes scents front end screenshot"
       },
       {
-        "url": "/Media/main/scents2.jpg",
+        photo: scents2,
         "alt": "makes scents cart"
       },
       {
-        "url": "/Media/main/scents3.jpg",
+        photo: scents3,
         "alt": "makes scents checkout"
       }
     ],
@@ -83,7 +98,7 @@ export const portfolio_list = [
     "id": 94,
     "img": [
       {
-        "url": "/Media/main/snake-screenshot.png",
+        photo: snake,
         "alt": "snake game screenshot"
       }
     ],
@@ -99,11 +114,11 @@ export const portfolio_list = [
     "id": 92,
     "img": [
       {
-        "url": "/Media/main/juicebox-front-end.jpg",
+        photo: juiceboxFrontEnd,
         "alt": "Juicebox front end screenshot"
       },
       {
-        "url": "/Media/main/juicebox2.jpg",
+        photo: juicebox2,
         "alt": "Juicebox front end screenshot"
       }
     ],
@@ -120,7 +135,7 @@ export const portfolio_list = [
     "id": 90,
     "img": [
       {
-        "url": "/Media/main/Strangers_Things_screenshot.png",
+        photo: strangersThings,
         "alt": "Strangers Things screenshot"
       }
     ],
@@ -136,7 +151,7 @@ export const portfolio_list = [
     "id": 88,
     "img": [
       {
-        "url": "/Media/main/fitness-back-end.jpg",
+        photo: fitnessBackEnd,
         "alt": "fitness tracker back end screenshot"
       }
     ],
@@ -155,7 +170,7 @@ export const portfolio_list = [
     "id": 86,
     "img": [
       {
-        "url": "/Media/main/juicebox-back-end.jpg",
+        photo: juiceboxBackEnd,
         "alt": "Juicebox back end screenshot"
       }
     ],
@@ -173,7 +188,7 @@ export const portfolio_list = [
     "id": 84,
     "img": [
       {
-        "url": "/Media/main/deucesWildPic.jpg",
+        photo: deucesWild,
         "alt": "Deuces Wild screenshot"
       }
     ],

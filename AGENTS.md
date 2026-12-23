@@ -135,6 +135,7 @@ Never change the schema outside a migration. Add each schema change to the ownin
 - Functional components with hooks; no class components.
 - Components are `.tsx`. Some older utilities are `.jsx`. Any file containing JSX must use a `.jsx` or `.tsx` extension, because Vite requires it.
 - Side effects go in `useEffect`, including the per-page `document.title` update.
+- Photos for the site's pages go in `src/assets/photos/`, are imported with `?photo` (`vite.config.mts` generates the sizes and formats) and are rendered with `<Picture>`; lint enforces it. Files that need a fixed public URL (social preview, JSON-LD) also keep a copy in `public/Media/main/`.
 - Import from a folder's `index.js` barrel file, not from individual files. Exception: pages lazy-loaded with `React.lazy` in `src/components/Main.tsx` import their module directly, so each gets its own chunk.
 - TypeScript runs in strict mode. JS files are allowed but not type-checked.
 - `typescript` in `package.json` aliases `@typescript/typescript6` to provide the TS 6 API for `typescript-eslint`; `tsc` remains TS 7 from `@typescript/native`. Don't change the alias or bump `typescript` to 7 until `typescript-eslint` supports TS 7. Fix new lint findings in site code rather than suppressing them; any `eslint-disable` needs a `--` reason.

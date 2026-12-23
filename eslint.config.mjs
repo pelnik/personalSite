@@ -66,6 +66,17 @@ export default defineConfig([
       'react-hooks/set-state-in-effect': 'warn',
     },
   },
+  // Photos go through the build (src/assets/photos, `?photo`, <Picture>), so
+  // they're served at the size shown. See src/components/Utilities/Picture.tsx.
+  {
+    files: ['src/index.tsx', 'src/components/**'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'Literal[value=/^\\/Media\\/.+\\.(jpe?g|png|webp|avif|gif)$/i]',
+        message: 'Import photos from src/assets/photos with ?photo and render them with <Picture>.',
+      }],
+    },
+  },
   {
     files: demoCode,
     rules: {
