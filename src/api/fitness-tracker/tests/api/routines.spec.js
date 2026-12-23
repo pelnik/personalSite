@@ -2,6 +2,7 @@
  * Routines API tests using supertest
  */
 require('dotenv').config();
+const { randomUUID } = require('node:crypto');
 const request = require('supertest');
 const app = require('../testApp');
 const { createFakeUserWithToken } = require('../helpers');
@@ -13,6 +14,7 @@ const {
   getAllPublicRoutines,
   getRoutineById,
   getAllRoutinesByUser,
+  getRoutineActivitiesByRoutine,
 } = require('../../db');
 
 describe('/api/fitness/routines', () => {
@@ -413,6 +415,87 @@ describe('/api/fitness/routines', () => {
         message: expect.any(String),
         name: expect.any(String),
       });
+    });
+  });
+
+  describe('POST /api/fitness/routines/:routineId/activities authorization', () => {
+    async function createOwnedRoutine() {
+      const owner = await createFakeUserWithToken('routine-owner');
+      const routine = await createRoutine({
+        creatorId: owner.fakeUser.id,
+        isPublic: false,
+        name: `private routine ${randomUUID()}`,
+        goal: 'stay private',
+      });
+      const activity = await createActivity({
+        name: `activity ${randomUUID()}`,
+        description: 'added by someone else',
+      });
+      return { owner, routine, activity };
+    }
+
+    async function routineActivityCount(routineId) {
+      return (await getRoutineActivitiesByRoutine({ id: routineId })).length;
+    }
+
+    it('returns a 400 MissingUser without a token and adds nothing', async () => {
+      const { routine, activity } = await createOwnedRoutine();
+
+      const res = await request(app)
+        .post(`/api/fitness/routines/${routine.id}/activities`)
+        .send({ activityId: activity.id, count: 1, duration: 2 });
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        name: 'MissingUser',
+        message: 'You must be logged in to perform that action',
+      });
+      expect(await routineActivityCount(routine.id)).toBe(0);
+    });
+
+    it("returns a 400 CannotUpdateAnotherUserRoutine for another user's routine and adds nothing", async () => {
+      const { routine, activity } = await createOwnedRoutine();
+      const intruder = await createFakeUserWithToken('routine-intruder');
+
+      const res = await request(app)
+        .post(`/api/fitness/routines/${routine.id}/activities`)
+        .send({ activityId: activity.id, count: 1, duration: 2 })
+        .set('Authorization', `Bearer ${intruder.token}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        name: 'CannotUpdateAnotherUserRoutine',
+        message: 'Updates only allowed for routines you created',
+      });
+      expect(await routineActivityCount(routine.id)).toBe(0);
+    });
+
+    it('returns a 400 RoutineNotExist for a routine that does not exist', async () => {
+      const { owner, activity } = await createOwnedRoutine();
+
+      const res = await request(app)
+        .post('/api/fitness/routines/999999999/activities')
+        .send({ activityId: activity.id, count: 1, duration: 2 })
+        .set('Authorization', `Bearer ${owner.token}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        name: 'RoutineNotExist',
+        message: "Routine doesn't exist",
+      });
+    });
+
+    it('lets the owner add an activity to their private routine', async () => {
+      const { owner, routine, activity } = await createOwnedRoutine();
+
+      const res = await request(app)
+        .post(`/api/fitness/routines/${routine.id}/activities`)
+        .send({ activityId: activity.id, count: 1, duration: 2 })
+        .set('Authorization', `Bearer ${owner.token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ routineId: routine.id, activityId: activity.id, count: 1, duration: 2 });
+      expect(await routineActivityCount(routine.id)).toBe(1);
     });
   });
 });
