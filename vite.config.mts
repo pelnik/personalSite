@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig, runnerImport, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { imagetools } from 'vite-imagetools';
 
 function gitCommit() {
   try {
@@ -52,8 +53,32 @@ function llmsTxt(): Plugin {
   };
 }
 
+// Widths generated for each `?photo` import. 1920 covers the widest
+// carousel image on a 2x display; widths at or above the source's own are
+// skipped (sharp never enlarges), and the source width is added instead.
+const PHOTO_WIDTHS = [480, 960, 1440, 1920];
+
+// `import x from './a.jpg?photo'` gives a Photo (src/components/Utilities/photo.ts):
+// a srcset per format, plus the largest JPEG as the fallback.
+function photos() {
+  return imagetools({
+    defaultDirectives: async (url, metadata) => {
+      if (!url.searchParams.has('photo')) return new URLSearchParams();
+      const { width } = await metadata();
+      if (!width) throw new Error(`${url.pathname}: can't read the image's width`);
+      const widths = PHOTO_WIDTHS.filter((w) => w < width);
+      if (width <= PHOTO_WIDTHS[PHOTO_WIDTHS.length - 1]) widths.push(width);
+      return new URLSearchParams({
+        w: widths.join(';'),
+        format: 'avif;webp;jpg',
+        as: 'picture',
+      });
+    },
+  });
+}
+
 export default defineConfig({
-  plugins: [react(), llmsTxt()],
+  plugins: [photos(), react(), llmsTxt()],
   build: {
     // server.js serves build/, and CI deploys it.
     outDir: 'build',

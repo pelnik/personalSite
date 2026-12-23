@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, Outlet, useMatch } from 'react-router-dom';
-import { SiteContentContainer } from '.';
+import { Picture, SiteContentContainer } from '.';
+import professionalPic from '../assets/photos/professional-pic.jpg?photo';
 import { STATS_LINKS } from './Utilities/stats_links';
 
 type AboutLink = {
@@ -86,10 +87,12 @@ function MainAbout() {
       />
       <div className="home-content-flex">
         <div id="about-pic-flex">
-          <img
-            className="personal-pic about-page-pic"
-            src="/Media/main/Professional pic.jpg"
+          <Picture
+            photo={professionalPic}
             alt="Personal picture"
+            sizes="(min-width: 2000px) 10vw, 200px"
+            loading="eager"
+            className="personal-pic about-page-pic"
           />
           <div className="about-text about-page-text">
             <p>

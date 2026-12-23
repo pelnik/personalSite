@@ -444,6 +444,17 @@
   overflow-x: scroll;
 }
 
+/* <Picture>'s wrapper has no box of its own, so the <img> is still what the
+   surrounding rules lay out. Its <source>s would become flex items too, and
+   take up the container's gap. */
+.site-full-window .photo {
+  display: contents;
+}
+
+.site-full-window .photo source {
+  display: none;
+}
+
 .site-full-window .img-container img {
   max-width: 100%;
   max-height: 400px;
@@ -530,6 +541,8 @@
 
 .site-full-window .individual-image img {
   object-fit: contain;
+  /* The width attribute would otherwise set the width: follow the height. */
+  width: auto;
   height: 100%;
 }
 
