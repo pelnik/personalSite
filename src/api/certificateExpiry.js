@@ -1,6 +1,6 @@
-// When the site's TLS certificate expires, for /api/diagnostics behind Caddy
-// (#132). Node no longer holds the certificate there, so it asks the local
-// proxy: a TLS handshake to 127.0.0.1:443 with the request's hostname.
+// When the site's TLS certificate expires, for /api/diagnostics. Caddy holds
+// the certificate, so this asks it: a TLS handshake to 127.0.0.1:443 with the
+// request's hostname.
 //
 // rejectUnauthorized is off so that an expired or otherwise invalid
 // certificate still reports its date: that's when it matters most. Nothing is

@@ -20,7 +20,7 @@ Where things are (the code is the source of truth for the details):
 - `src/api/health.js` serves `GET /api/health` (every database; 503 if one is down) and `GET /api/metrics` (memory snapshot; 404 unless `ADMIN_TOKEN` is set). `server.js` logs the same snapshot as one JSON line every 5 minutes, and `npm run metrics:report <log>` summarizes them.
 - `src/api/admin/` serves `/api/admin` for the `/admin` page. The router uses `authenticate()` and `requireAdmin` and logs actions as JSON lines with `type: "admin"`.
 - `src/api/diagnostics.js` serves `GET /api/diagnostics` for the `/diagnostics` page. This endpoint is public. Admin details are served by `/api/admin/diagnostics` and shown on the `/admin` page.
-- `deploy/caddy/personalsite.caddy` is this site's Caddy site block; the server's main Caddyfile imports it. Nothing private goes in it. The server moves to Caddy in #132 (`DEPLOYMENT.md`, "Moving to Caddy").
+- `deploy/caddy/personalsite.caddy` is this site's Caddy site block; the server's main Caddyfile imports it. Nothing private goes in it. Deploys don't install it (`DEPLOYMENT.md`, "Updating the Caddy config").
 - The frontend is built with Vite (`vite.config.mts`). `index.html` at the project root loads `src/index.tsx`, and `public/` is copied to `build/` as-is. `llms.txt` is the exception: a Vite plugin builds it from `src/llms.txt` and the links in `src/components/Utilities/stats_links.ts`.
 - After `vite build`, `scripts/prerender.mjs` loads `/`, `/about` and `/about/stats` in headless Chromium and saves their rendered HTML, with a title, description and canonical link, so crawlers that don't run JavaScript see the content. React renders over it in the browser as usual. To prerender another page, add it to `ROUTES` in that script. Building needs Playwright's Chromium (`npx playwright install chromium`).
 - `src/components/` holds the site's pages. `src/fullReactProjects/` holds the four demo apps from earlier projects (fitness, juicebox, scents, stranger).
@@ -36,7 +36,7 @@ npm run dev               # Express on 3000 + Vite dev server on 3001
 npm run build             # compile the frontend to build/ and prerender pages
 npm run typecheck         # tsc --noEmit (Vite doesn't type-check; CI runs this)
 npm run lint              # ESLint (CI fails on errors, not warnings)
-npm run prod              # production server: port 80, plus 443 when Keys/ has certs
+npm run prod              # production server: 127.0.0.1:3000, plain HTTP
 ```
 
 After pulling schema changes, run `npm run migrate` on existing dev databases. `npm run seed:all` builds and stamps the current schemas.
@@ -105,12 +105,11 @@ npm run test:e2e:functional   # elsewhere: screenshot baselines are macOS-only (
 - On merge to `main`, the `deploy` job skips commits older than the server checkout, uploads the tested build to `build.incoming/`, fast-forwards EC2 to the tested commit, installs dependencies, then swaps in the build and starts PM2 fresh from `ecosystem.config.js` (process `personalsite`; heap cap, heap snapshots, memory restart limit). A health check on `/api/health` fails the job if the server doesn't come back.
 - Secrets: `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `EC2_PROJECT_PATH`.
 - Server setup, one-time steps, checking memory (heap snapshots, `npm run metrics:report`), upgrading Ubuntu and Postgres, and rollback: `DEPLOYMENT.md`.
-- **The server's Node version comes from `.nvmrc`.** The deploy's `nvm use` picks it, and `interpreter` in `ecosystem.config.js` makes PM2 run the app on that binary. Changing it needs manual steps on the server first (install, port capability, `nvm alias default`, `pm2 update`; see `DEPLOYMENT.md`), or the next deploy fails at `nvm use` and restores the previous commit.
+- **The server's Node version comes from `.nvmrc`.** The deploy's `nvm use` picks it, and `interpreter` in `ecosystem.config.js` makes PM2 run the app on that binary. Changing it needs manual steps on the server first (install, `nvm alias default`, `pm2 update`; see `DEPLOYMENT.md`), or the next deploy fails at `nvm use` and restores the previous commit.
 
-SSL:
+TLS:
 
-- `server.js` reads certs from `Keys/`.
-- `app.js` serves certbot's HTTP challenges from `ACME_WEBROOT` (default `/var/www/certbot`). That folder is outside `build/` because the deploy's `rsync --delete` replaces `build/`.
+- Caddy terminates TLS, using `deploy/caddy/personalsite.caddy`, and gets and renews the certificates. Node only listens on `127.0.0.1:3000`, over plain HTTP.
 - `cert-expiry.yml` checks the cert weekly.
 
 ---

@@ -16,7 +16,7 @@ const demoCode = [
 
 export default defineConfig([
   // public/ is copied to build/ as-is (legacy standalone scripts), never bundled.
-  globalIgnores(['build/', 'public/', 'oldpublic/', 'Keys/', 'test-results/', 'playwright-report/']),
+  globalIgnores(['build/', 'public/', 'oldpublic/', 'test-results/', 'playwright-report/']),
   js.configs.recommended,
   tseslint.configs.recommended,
   {

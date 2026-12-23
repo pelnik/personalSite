@@ -206,15 +206,10 @@ jobs:
           SWAPPED=0
           MANIFEST_CURRENT=0
 
-          # Asks the app directly, on the port it's configured to use. Behind Caddy,
-          # port 80 answers even when the app is down. A rollback can land on a
-          # commit from before the script existed, which only used port 80.
+          # Asks the app directly, on the port it's configured to use. Port 80 is
+          # Caddy, which answers even when the app is down.
           health() {
-            if [[ -f scripts/health-check.js ]]; then
-              node scripts/health-check.js
-            else
-              curl -fsS --retry 10 --retry-delay 3 --retry-connrefused http://localhost/api/health
-            fi
+            node scripts/health-check.js
           }
 
           stop_app() {

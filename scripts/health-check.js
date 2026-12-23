@@ -1,6 +1,6 @@
 // Checks that the running app is healthy, at the address server.js listens on.
-// The deploy runs this after starting the app. Behind Caddy, a request to
-// http://localhost reaches the proxy, so it can't show whether the app is up.
+// The deploy runs this after starting the app. A request to http://localhost
+// reaches Caddy, so it can't show whether the app is up.
 //
 // Exits 0 and prints the response once GET /api/health answers 200 with status
 // "ok". Retries until then, HEALTH_RETRIES times (default 10), waiting
