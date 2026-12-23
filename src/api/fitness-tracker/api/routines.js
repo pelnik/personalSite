@@ -1,6 +1,6 @@
 const express = require('express');
 const routinesRouter = express.Router();
-const { requireUser } = require('./utils');
+const { requireUser, parseRowId } = require('./utils');
 const {
   getAllPublicRoutines,
   createRoutine,
@@ -10,6 +10,19 @@ const {
   addActivityToRoutine,
 } = require('../db');
 const routineActivitiesRouter = require('./routineActivities');
+
+const routineNotExist = () => ({
+  name: 'RoutineNotExist',
+  message: "Routine doesn't exist",
+});
+
+routinesRouter.param('routineId', (req, res, next, value) => {
+  if (parseRowId(value) === null) {
+    next(routineNotExist());
+  } else {
+    next();
+  }
+});
 
 // GET /api/routines
 routinesRouter.get('/', async (req, res, next) => {
@@ -45,7 +58,9 @@ routinesRouter.patch('/:routineId', requireUser, async (req, res, next) => {
   try {
     const getRoutine = await getRoutineById(id);
 
-    if (req.user.id === getRoutine.creatorId) {
+    if (!getRoutine) {
+      next(routineNotExist());
+    } else if (req.user.id === getRoutine.creatorId) {
       const updatedRoutine = await updateRoutine({
         id,
         isPublic,
@@ -73,7 +88,9 @@ routinesRouter.delete('/:routineId', requireUser, async (req, res, next) => {
   try {
     const getRoutine = await getRoutineById(id);
 
-    if (req.user.id === getRoutine.creatorId) {
+    if (!getRoutine) {
+      next(routineNotExist());
+    } else if (req.user.id === getRoutine.creatorId) {
       await destroyRoutine(id);
 
       res.send(getRoutine);
