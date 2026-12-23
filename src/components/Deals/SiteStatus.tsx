@@ -5,7 +5,7 @@ import { formatAgo } from './format';
 // A problem counts until a later run finishes without one.
 function currentProblem({ lastRun, lastProblem }: TaskStatus) {
   if (lastRun?.problem) return lastRun.problem;
-  return lastProblem && (!lastRun || lastProblem.startedAt > lastRun.finishedAt) ? lastProblem.problem : null;
+  return lastProblem && (!lastRun || Date.parse(lastProblem.startedAt) > Date.parse(lastRun.finishedAt)) ? lastProblem.problem : null;
 }
 
 export default function SiteStatus({ tasks }: { tasks: TaskStatus[] }) {
