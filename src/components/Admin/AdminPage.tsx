@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
-import { NotFound, SiteContentContainer } from '..';
+import { SiteContentContainer } from '..';
 import { useAuth } from '../Auth';
 import ServerDetails from './ServerDetails';
 import { createResetLink, listAccounts, signOutAccount, type AdminAccount, type ResetLink } from './adminApi';
 
-function Accounts({ token, adminId, logout }: { token: string; adminId: number; logout: () => void }) {
+function Accounts({ token, adminId, logout }: { token: string; adminId?: number; logout: () => void }) {
   const [accounts, setAccounts] = useState<AdminAccount[]>([]);
   const [resetLink, setResetLink] = useState<ResetLink | null>(null);
   const [status, setStatus] = useState('');
@@ -107,15 +106,11 @@ export default function AdminPage() {
   const { token, account, logout } = useAuth();
   useEffect(() => { document.title = 'Admin - Matthew Pelnik'; }, []);
 
-  if (!token) return <Navigate to="/login?next=/admin" replace />;
-  if (!account) return null;
-  if (!account.isAdmin) return <NotFound />;
-
   return (
     <SiteContentContainer>
       <div className="admin-page">
         <h1>Admin</h1>
-        <Accounts token={token} adminId={account.id} logout={logout} />
+        <Accounts token={token} adminId={account?.id} logout={logout} />
         <ServerDetails token={token} />
       </div>
     </SiteContentContainer>

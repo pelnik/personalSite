@@ -1,13 +1,15 @@
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { Home, NotFound, MainAbout, AboutStats } from '.';
-import { LoginPage } from './Auth';
+import { LoginPage, RequireAdmin } from './Auth';
 import '../css/site.css';
 
 // Loaded on demand, so the homepage doesn't download the demo apps (and the
 // MUI components they use). These import modules directly rather than through
 // the barrel, which would pull everything into one chunk.
 const AdminPage = lazy(() => import('./Admin/AdminPage'));
+const DealsReport = lazy(() => import('./Deals/DealsReport'));
+const AllDeals = lazy(() => import('./Deals/AllDeals'));
 const ResetPasswordPage = lazy(() => import('./Auth/ResetPasswordPage'));
 const Diagnostics = lazy(() => import('./Diagnostics/Diagnostics'));
 const Snake = lazy(() => import('./portfolio/snake/Snake'));
@@ -39,7 +41,9 @@ function Main() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/diagnostics" element={<Diagnostics />} />
           <Route path="/cw" element={<CwTrainer />} />
-          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
+          <Route path="/deals" element={<RequireAdmin><DealsReport /></RequireAdmin>} />
+          <Route path="/deals/all" element={<RequireAdmin><AllDeals /></RequireAdmin>} />
           <Route path="/reset" element={<ResetPasswordPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

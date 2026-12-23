@@ -73,4 +73,13 @@ export const test = base.extend<Fixtures>({
   },
 });
 
+// Logs in without going through the login page.
+export async function loginAs(page: Page, username: string, password: string) {
+  const response = await page.request.post('/api/auth/login', { data: { username, password } });
+  expect(response.ok()).toBe(true);
+  const { token } = await response.json();
+  await page.addInitScript((value) => localStorage.setItem('authToken', value), token);
+  return token as string;
+}
+
 export { expect };

@@ -66,6 +66,7 @@ export default defineConfig({
       // sets one); otherwise use a test-only key, as Jest does.
       JWT_SECRET: process.env.JWT_SECRET || 'e2e-jwt-secret',
       CW_SHOWCASE_USERNAME: 'sandra',
+      DEALS_SOURCES: 'gsa=www.gsaauctions.gov,shop=shop.example.com',
       ACME_WEBROOT: 'tests/e2e/fixtures/acme',
     },
     stdout: 'ignore',

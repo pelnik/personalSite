@@ -64,6 +64,7 @@ function SiteMenu() {
             {SITE_NAV.map(({ label, to }) => (
               <li key={to}><NavLink to={to} end>{label}</NavLink></li>
             ))}
+            {account?.isAdmin && <li><NavLink to="/deals">Deals</NavLink></li>}
             <li><NavLink to={accountLink} end>{account ? 'Account' : 'Log in'}</NavLink></li>
           </ul>
         </nav>

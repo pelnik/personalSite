@@ -1,0 +1,70 @@
+export type VoteReason = 'not_interested' | 'too_expensive' | 'bad_condition' | 'too_far' | 'have_one';
+export type Vote = { value: 'up' | 'down'; reason: VoteReason | null };
+export type PickedAs = 'top' | 'uncertain' | 'random';
+
+export type Listing = {
+  id: number;
+  repostGroupId: number;
+  source: string;
+  // Old listings lose their title and link to save space.
+  title: string | null;
+  url: string | null;
+  priceType: 'fixed' | 'bid';
+  priceCents: number | null;
+  shippingCents: number | null;
+  valueCents: number | null;
+  condition: 'new' | 'like_new' | 'good' | 'fair' | 'poor' | null;
+  location: string | null;
+  distanceMiles: number | null;
+  auctionEndsAt: string | null;
+  claudeNote: string | null;
+  score: number | null;
+  ignoredAt: string | null;
+  vote: Vote | null;
+};
+
+export type Report = { id: number; createdAt: string; listings: (Listing & { pickedAs: PickedAs })[] };
+export type ListingPage = { listings: Listing[]; total: number; page: number; pageSize: number };
+
+export type TaskStatus = {
+  task: string;
+  source: string;
+  lastRun: { finishedAt: string; pages: number | null; listings: number | null; problem: string | null } | null;
+  lastProblem: { problem: string; startedAt: string } | null;
+  quiet: boolean;
+};
+export type DealsStatus = { sources: string[]; tasks: TaskStatus[] };
+
+async function request<T>(token: string, path: string, method = 'GET', body?: object): Promise<T> {
+  let response: Response;
+  let data;
+  try {
+    response = await fetch(`/api/deals${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) },
+      body: body && JSON.stringify(body),
+    });
+    data = await response.json();
+  } catch {
+    throw new Error("Couldn't reach the server. Try again.");
+  }
+  if (!response.ok) throw new Error(data.message || 'Something went wrong');
+  return data;
+}
+
+export const errorMessage = (cause: unknown) => (cause instanceof Error ? cause.message : 'Something went wrong');
+
+// The server runs in UTC, so it needs to know when this browser's day changes.
+export const getTodaysReport = (token: string) =>
+  request<{ report: Report | null }>(token, '/reports', 'POST', {
+    onlyIfNewDay: true, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+export const buildReport = (token: string) =>
+  request<{ report: Report | null }>(token, '/reports', 'POST', {});
+export const searchListings = (token: string, query: URLSearchParams) =>
+  request<ListingPage>(token, `/listings?${query}`);
+export const getStatus = (token: string) => request<DealsStatus>(token, '/status');
+export const saveVote = (token: string, id: number, vote: Vote | null) =>
+  request(token, `/listings/${id}/votes`, 'POST', vote ?? { value: 'cleared' });
+export const saveIgnored = (token: string, id: number, ignored: boolean) =>
+  request(token, `/listings/${id}/ignored`, 'PUT', { ignored });
