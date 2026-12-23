@@ -12,6 +12,9 @@ module.exports = async () => {
   try {
     await auth.createAuthTables();
     await auth.seedAccounts();
+    // Not a shared seed account, because the auth tests use the same database.
+    await auth.createAccount({ username: 'deals-admin', password: 'dealspass1' });
+    await auth.setAdmin('deals-admin', true);
     await deals.dropDealsTables();
     await deals.createDealsTables();
   } finally {
