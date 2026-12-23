@@ -8,7 +8,9 @@ it('replaces legacy users and routines with demo data linked to shared accounts'
   const db = await client.connect();
   try {
     await db.query('BEGIN');
-    await db.query('DROP TABLE routine_activities, activities, routines, users');
+    // In its own schema: dropping the shared tables would lock them, which
+    // can deadlock with other files' queries when files run in parallel.
+    await db.query('CREATE SCHEMA legacy_fitness; SET LOCAL search_path TO legacy_fitness');
     await baseline.up(db);
     const { rows: [legacyUser] } = await db.query(
       'INSERT INTO users (username, password) VALUES ($1, $2) RETURNING id',

@@ -1,8 +1,4 @@
-const {
-  getRoutineById,
-  getRoutineActivitiesByRoutine,
-  getAllPublicRoutines,
-} = require('../../db');
+const { getRoutineById, getRoutineActivitiesByRoutine } = require('../../db');
 const {
   api,
   auth,
@@ -36,6 +32,7 @@ describe('GET /api/fitness/routines', () => {
 
     expect(res.status).toBe(200);
     const listed = res.body.find((routine) => routine.id === publicRoutine.id);
+    expect(listed).toBeDefined();
     expect({
       ...listed,
       activities: [...listed.activities].sort((a, b) => a.routineActivityId - b.routineActivityId),
@@ -53,18 +50,16 @@ describe('GET /api/fitness/routines', () => {
     expect(res.body.map((routine) => routine.id)).not.toContain(privateRoutine.id);
   });
 
-  it('lists only public routines, each once, including every routine getAllPublicRoutines returned', async () => {
-    const before = await getAllPublicRoutines();
-
+  it('lists only public routines, each once', async () => {
     const res = await api().get('/api/fitness/routines');
 
-    // Other files create routines in parallel, so the response can't be
-    // compared with an earlier read as a whole.
+    // Not compared with a separate getAllPublicRoutines() read: run in
+    // parallel, other files add, hide and delete routines between the two.
     const ids = res.body.map((routine) => routine.id);
     expect(res.status).toBe(200);
+    expect(ids.length).toBeGreaterThan(0);
     expect(res.body.every((routine) => routine.isPublic)).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(expect.arrayContaining(before.map((routine) => routine.id)));
   });
 });
 
