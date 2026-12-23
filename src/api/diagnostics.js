@@ -6,6 +6,7 @@ const v8 = require('node:v8');
 const express = require('express');
 const { checkDatabases } = require('./checkDatabases');
 const { snapshot, toMB } = require('./metrics');
+const { readCertificateExpiry } = require('./certificateExpiry');
 
 const diagnosticsRouter = express.Router();
 
@@ -38,12 +39,36 @@ async function readDisk() {
   }
 }
 
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const TLS_VERSIONS = { 'tls1.2': 'TLSv1.2', 'tls1.3': 'TLSv1.3' };
+
+// Behind Caddy (#132), the visitor's connection ends at the proxy, which
+// passes its TLS and HTTP versions in headers (deploy/caddy/personalsite.caddy).
+// They're trusted only from a loopback peer, like X-Forwarded-For.
+function isProxied(req) {
+  return LOOPBACK.has(req.socket.remoteAddress) && req.get('X-Client-TLS-Version') !== undefined;
+}
+
+async function readTls(req, proxied) {
+  if (proxied) {
+    const version = req.get('X-Client-TLS-Version');
+    return {
+      protocol: TLS_VERSIONS[version] ?? version,
+      certificateExpires: await readCertificateExpiry(req.hostname),
+    };
+  }
+  const { socket } = req;
+  return socket.encrypted ? {
+    protocol: socket.getProtocol(),
+    certificateExpires: new Date(socket.getCertificate().valid_to).toISOString(),
+  } : null;
+}
+
 diagnosticsRouter.get('/diagnostics', async (req, res, next) => {
   try {
-    const [databases, diskGB] = await Promise.all([checkDatabases(), readDisk()]);
+    const proxied = isProxied(req);
+    const [databases, diskGB, tls] = await Promise.all([checkDatabases(), readDisk(), readTls(req, proxied)]);
     const { memoryMB, eventLoopDelayMs, uptimeSeconds } = snapshot();
-    const { socket } = req;
-    const secure = Boolean(socket.encrypted);
 
     res.set('Cache-Control', 'no-store').send({
       generatedAt: new Date().toISOString(),
@@ -70,15 +95,14 @@ diagnosticsRouter.get('/diagnostics', async (req, res, next) => {
       eventLoopDelayMs,
       databases,
       versions: { serverCommit, serverCommittedAt },
-      tls: secure ? {
-        protocol: socket.getProtocol(),
-        certificateExpires: new Date(socket.getCertificate().valid_to).toISOString(),
-      } : null,
+      tls,
       visitor: {
-        ip: socket.remoteAddress?.replace(/^::ffff:/, '') ?? null,
+        ip: req.ip?.replace(/^::ffff:/, '') ?? null,
         userAgent: req.get('User-Agent') ?? null,
-        httpVersion: req.httpVersion,
-        secure,
+        httpVersion: proxied
+          ? (req.get('X-Client-HTTP-Version') ?? req.httpVersion).replace(/^HTTP\//, '')
+          : req.httpVersion,
+        secure: req.secure,
       },
     });
   } catch (error) {

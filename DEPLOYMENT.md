@@ -60,6 +60,63 @@ The site uses Let's Encrypt certificates, renewed by certbot (set up in #23):
 - **Installing a renewed certificate:** a certbot deploy hook, `/etc/letsencrypt/renewal-hooks/deploy/personalsite.sh`, copies the renewed files into `Keys/` under the names `server.js` reads, then runs `pm2 restart personalsite`. The restart keeps the settings from `ecosystem.config.js`.
 - **Checking:** `.github/workflows/cert-expiry.yml` checks the live certificate every Monday. It opens an issue if renewal looks stuck, and fails if it can't read the certificate at all. On the server, check with `sudo certbot renew --dry-run` and `systemctl list-timers | grep certbot`.
 
+## Moving to Caddy
+
+Not done yet (#132). Until these steps are run, Node serves HTTP and HTTPS itself, as described under [Certificates](#certificates). Afterwards, Caddy holds ports 80 and 443, gets and renews the certificates, and passes requests to Node on `127.0.0.1:3000`.
+
+Run as `ubuntu` on EC2. Expect up to a minute of downtime around step 6.
+
+1. Check memory: run `free -m` and note what's available. Caddy uses roughly 20–40 MB.
+2. Install Caddy from Caddy's official apt repository, following the Debian/Ubuntu instructions at caddyserver.com/docs/install. Ubuntu's own package can lag behind. The package starts a default Caddy that fails to bind port 80, because Node holds it. That's expected. Run `sudo systemctl stop caddy`.
+3. Write `/etc/caddy/Caddyfile`:
+
+   ```caddyfile
+   {
+   	# Optional: an address for Let's Encrypt notices. Never commit it to the public repo.
+   	# email you@example.com
+   }
+   import /etc/caddy/sites/*.caddy
+   ```
+
+   Then `sudo mkdir -p /etc/caddy/sites && sudo cp deploy/caddy/personalsite.caddy /etc/caddy/sites/`, and run `caddy validate --config /etc/caddy/Caddyfile`.
+4. Stop certbot's renewals, which would now fail because Caddy holds port 80: `sudo systemctl disable --now certbot.timer`.
+5. Add to `.env`: `HTTP_HOST=127.0.0.1`, `HTTP_PORT=3000`, `HTTPS_PORT=off`.
+6. Run `source ~/.nvm/nvm.sh && pm2 restart personalsite && sudo systemctl enable --now caddy`. Node moves to `127.0.0.1:3000`, and Caddy takes 80/443 and obtains certificates within seconds.
+7. Verify every acceptance criterion in "Cutover acceptance criteria" below.
+8. **Rollback**, if needed:
+   1. `sudo systemctl disable --now caddy`.
+   2. Remove the three `.env` lines.
+   3. `pm2 restart personalsite`.
+   4. `sudo systemctl enable --now certbot.timer && sudo certbot renew`.
+
+### Cutover acceptance criteria
+
+- `curl -sI http://pelnik.dev/` returns a 308 to `https://pelnik.dev/`.
+- `curl -sI https://www.pelnik.dev/about` returns a 301 to `https://pelnik.dev/about`.
+- `curl -s https://pelnik.dev/api/health` returns `"status":"ok"`.
+- `curl -sI -H 'Accept-Encoding: gzip' https://pelnik.dev/` shows `Content-Encoding: gzip` or `zstd`.
+- `/diagnostics` shows Matt's real public IP (not `127.0.0.1`), Secure "Yes", TLS `TLSv1.3`, a certificate expiry date, and HTTP version `2.0` or `3.0`.
+- `curl -m 3 http://<EC2 public IP>:3000/` fails: the app isn't reachable from outside.
+- Maintenance responses:
+  1. `pm2 stop personalsite`.
+  2. `curl -s -o /dev/null -w '%{http_code}' https://pelnik.dev/` returns `503` after about 10 seconds, and the page reads "Back shortly".
+  3. `curl -s https://pelnik.dev/api/health` returns the JSON error.
+  4. `pm2 start personalsite`.
+- The next deploy passes, with no proxy warning and no drift warning.
+- `free -m` still shows reasonable headroom. If available memory has dropped below about 50 MB, stop and tell the issue.
+
+Leave it running for at least a week before Part 2. Keep the gap under about three weeks: until Part 2, rolling back depends on certbot certificates that are no longer renewing.
+
+### Updating the Caddy config
+
+`deploy/caddy/personalsite.caddy` is this site's part of the config. Deploys don't install it, but they show a warning when it differs from the server's copy. After changing it, run on the server, from the project folder:
+
+```bash
+sudo cp deploy/caddy/personalsite.caddy /etc/caddy/sites/ && sudo systemctl reload caddy
+```
+
+A failed reload keeps the old config; check with `systemctl status caddy`.
+
 ## One-time setup
 
 Before merging the shared auth API (Part 1 of #57), create the `auth` database on the same Postgres host as the other databases and add `AUTH_DATABASE_URL` to the server's `.env`. The new pool is included in `/api/health`, so the deploy health check requires this setup. The deploy creates its tables (`npm run migrate`, see #88). Once site registration is available, use `npm run auth:make-admin -- <username>` to grant site admin access.
@@ -152,7 +209,7 @@ sudo setcap 'cap_net_bind_service=+ep' "$(readlink -f "$(nvm which 24)")"
 # `interpreter` in ecosystem.config.js, so it follows .nvmrc on each deploy.)
 pm2 update
 pm2 describe personalsite | grep -i "node.js version"   # should show the new version
-curl -s localhost/api/health
+npm run health:check         # from the project folder
 
 # Point the boot script at the new Node: run unstartup and startup,
 # run the sudo command each one prints, then save.
@@ -187,7 +244,7 @@ Release upgrades go one LTS at a time (for example 24.04 → 26.04), and each on
    source ~/.nvm/nvm.sh && pm2 stop personalsite
    pg_lsclusters                            # an empty new cluster? drop it: sudo pg_dropcluster <new> main --stop
    sudo pg_upgradecluster <old> main        # the new cluster takes port 5432; .env doesn't change
-   pm2 start personalsite && curl -s localhost/api/health
+   pm2 start personalsite && npm run health:check   # from the project folder
    ```
 
    Once the site is healthy, remove the old cluster (`sudo pg_dropcluster <old> main`) and its `postgresql-<old>` packages.
@@ -221,8 +278,8 @@ Other quick checks:
 ```bash
 pm2 monit                     # live memory and CPU
 pm2 describe personalsite     # restart count, uptime, memory
-curl -s localhost/api/health  # every database reachable?
-curl -s -H "Authorization: Bearer $ADMIN_TOKEN" localhost/api/metrics   # current snapshot
+npm run health:check          # every database reachable? (from the project folder)
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" https://pelnik.dev/api/metrics   # current snapshot
 ```
 
 ### Finding what's leaking

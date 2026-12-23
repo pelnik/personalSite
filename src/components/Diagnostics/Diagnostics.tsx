@@ -134,7 +134,9 @@ function ServerDetails({ data }: { data: DiagnosticsData }) {
             <dd>{tls.protocol}</dd>
             <dt>Certificate expiry</dt>
             <dd>
-              <time dateTime={tls.certificateExpires}>{formatDate(tls.certificateExpires)}</time>
+              {tls.certificateExpires
+                ? <time dateTime={tls.certificateExpires}>{formatDate(tls.certificateExpires)}</time>
+                : 'Unknown'}
             </dd>
           </dl>
         </section>

@@ -26,7 +26,8 @@
     "test:e2e:functional": "playwright test --project=functional",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "metrics:report": "node scripts/memory-report.js"
+    "metrics:report": "node scripts/memory-report.js",
+    "health:check": "node scripts/health-check.js"
   },
   "repository": {
     "type": "git",

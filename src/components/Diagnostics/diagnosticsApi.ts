@@ -25,7 +25,7 @@ export interface Diagnostics {
   eventLoopDelayMs: { p50: number; p99: number; max: number };
   databases: Record<string, { status: Status; latencyMs: number | null }>;
   versions: { serverCommit: string | null; serverCommittedAt: string | null };
-  tls: { protocol: string; certificateExpires: string } | null;
+  tls: { protocol: string; certificateExpires: string | null } | null;
   visitor: {
     ip: string | null;
     userAgent: string | null;
