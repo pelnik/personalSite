@@ -159,7 +159,10 @@ async function saveListings(listings, seenAt) {
 // learn from.
 async function getSyncListings(after, limit) {
   const { rows } = await client.query(
-    `SELECT ${LISTING_COLUMNS} FROM listings l
+    `SELECT ${LISTING_COLUMNS}, ARRAY(
+       SELECT interest_id FROM listing_interests WHERE listing_id = l.id ORDER BY interest_id
+     ) AS "interestIds"
+     FROM listings l
      WHERE l.id > $1 AND ((${IS_OPEN}) OR EXISTS (SELECT 1 FROM votes v WHERE v.listing_id = l.id))
      ORDER BY l.id LIMIT $2`,
     [after, limit]

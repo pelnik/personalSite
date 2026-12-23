@@ -52,13 +52,13 @@ describe('adding and editing', () => {
     const id = await add({
       name: '  Garden   tools ', searchTerms: [' garden spade ', '', 'garden spade', 'pruning shears'],
       sourceCategories: { shop: ' Yard ' }, maxPriceCents: 5000, maxDistanceMiles: 30,
-      sizes: ['Medium', 'M', '2XL'], department: 'mens', priority: 'high',
+      sizes: ['Medium', 'M/L', '2XL'], department: 'mens', priority: 'high',
     });
     expect((await admin('get', '/interests')).body).toEqual({
       categories: expect.arrayContaining(['Tools', 'Other']),
       interests: [{
         id, name: 'Garden tools', category: 'Tools', searchTerms: ['garden spade', 'pruning shears'], sources: ['shop'],
-        sourceCategories: { shop: 'Yard' }, maxPriceCents: 5000, maxDistanceMiles: 30, sizes: ['M', 'XXL'],
+        sourceCategories: { shop: 'Yard' }, maxPriceCents: 5000, maxDistanceMiles: 30, sizes: ['M', 'L', 'XXL'],
         department: 'mens', priority: 'high', lastSearched: {}, found: 0, shown: 0, liked: 0,
       }],
     });
@@ -174,6 +174,7 @@ describe('syncing', () => {
     expect(row).toMatchObject({ size: 'M', department: 'mens', found_by_browsing: true });
     const { rows } = await client.query('SELECT interest_id FROM listing_interests ORDER BY interest_id');
     expect(rows.map(({ interest_id }) => interest_id)).toEqual([one, two]);
+    expect((await sync('get', '/listings')).body.listings[0].interestIds).toEqual([one, two]);
   });
 
   test.each([

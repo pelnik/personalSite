@@ -9,6 +9,7 @@ module.exports = async () => {
   assertLocalDatabase('AUTH_DATABASE_URL');
   const deals = require('../db');
   const auth = require('../../auth/db');
+  const { stampMigrations } = require('../../migrations');
   try {
     await auth.createAuthTables();
     await auth.seedAccounts();
@@ -17,6 +18,8 @@ module.exports = async () => {
     await auth.setAdmin('deals-admin', true);
     await deals.dropDealsTables();
     await deals.createDealsTables();
+    // These are the latest tables, and the core tests' setup runs the migrations.
+    await stampMigrations('deals');
   } finally {
     await Promise.all([deals.client.end(), endAuthPool()]);
   }

@@ -50,7 +50,8 @@ function cleanInterest(body, knownSources) {
     if (!knownSources.has(source)) throw invalid('Unknown site');
     return source;
   });
-  const sizes = readList(body.sizes ?? [], 'Sizes', cleanSize);
+  // One size each, so "M/L" counts as both.
+  const sizes = [...new Set(readList(body.sizes ?? [], 'Sizes', cleanSize).flatMap((size) => size.split('/')))];
   if (sizes.length > 20) throw invalid('Add up to 20 sizes');
   if (department !== null && !DEPARTMENTS.includes(department)) throw invalid('Unknown department');
   if (!PRIORITIES.includes(priority)) throw invalid('Unknown priority');
