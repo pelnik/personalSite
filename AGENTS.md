@@ -30,8 +30,6 @@ Where things are (the code is the source of truth for the details):
 
 ```bash
 docker compose up db -d --no-recreate   # local Postgres, shared by every clone
-# Existing Docker volumes need these once: docker compose exec db createdb -U postgres auth
-# docker compose exec db createdb -U postgres cw
 npm run seed:all          # seed all databases (local only; seed scripts refuse to run with NODE_ENV=production)
 npm run dev               # Express on 3000 + Vite dev server on 3001
 npm run build             # compile the frontend to build/ and prerender pages
@@ -53,6 +51,7 @@ Copy `.env.example` to `.env`. `JWT_SECRET` is shared by juicebox and fitness au
 Matt often has several agents working at once, each in its own clone or worktree of this repo. They share one Postgres container and the machine's ports.
 
 - `docker compose up db -d --no-recreate` from any clone starts that one container, or does nothing if it's already running. Always pass `--no-recreate`: the `init-db.sql` mount path differs in each clone, so without it Compose restarts the container under everyone else. Never run `docker compose down` or remove the container: other agents are using it, and `down -v` deletes every database.
+- That container runs Postgres 18, like production and CI. A container created before the upgrade still runs 16, and `--no-recreate` keeps it. Moving its data to 18 replaces the container for everyone, so only do it when Matt asks (steps in `readme.md`).
 - Never kill a process you didn't start. If a port is taken, another agent's server probably has it. Wait, or tell Matt.
 - Test databases are separate for each checkout. `npm run test:db:clean` drops every checkout's test databases, so don't run it while another agent is testing.
 - Before creating a branch, check that the name is free: `git ls-remote --heads origin <name>`. Never push to a branch another agent is working on.
@@ -79,6 +78,7 @@ npm run test:db:clean         # drop every checkout's test and e2e databases
 - **Safety:**
   - Test setup refuses to drop tables unless the database host is local.
   - Stripe is stubbed and given a dummy key. The scents seed archives every product in whatever Stripe account it's given.
+- **Client tools:** `restoreBackups.spec.js` runs `pg_dump`, `pg_restore` and `psql`, and `pg_dump` fails if it's older than the server. Without them on the `PATH`, those tests are skipped.
 - **Known bugs:** tests named `KNOWN BUG: …` pin current buggy behavior on purpose. When fixing one, update that test in the same change.
 
 **Before pushing** a branch or opening a PR, with local Postgres running (`docker compose up db -d --no-recreate`), run:
