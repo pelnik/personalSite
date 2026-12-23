@@ -1,10 +1,13 @@
 const express = require('express');
 const { parseJson } = require('../../parseJson');
 const { requireToken } = require('../../requireToken');
-const { saveListings, getSyncListings, trimListings, saveRun, getVotes, createModelRun, saveScores } = require('../db');
+const {
+  saveListings, getSyncListings, trimListings, saveRun, getVotes, createModelRun, saveScores, getActiveInterests, saveSearches,
+} = require('../db');
 const { invalid } = require('../lib/fail');
-const { cleanListing, cleanText } = require('../lib/listing');
+const { cleanListing } = require('../lib/listing');
 const { getSources } = require('../lib/sources');
+const { cleanText } = require('../lib/text');
 const { MAX_ID, isId, isPlainObject, isTime, isWhole, queryInteger } = require('../lib/validate');
 
 const MAX_LISTINGS = 100;
@@ -122,6 +125,23 @@ syncRouter.post('/scores', async (req, res, next) => {
     const saved = await saveScores(modelRunId, scores);
     if (saved === null) return next(invalid('Unknown modelRunId'));
     return res.send({ saved });
+  } catch (error) { return next(error); }
+});
+
+syncRouter.get('/interests', async (req, res, next) => {
+  try {
+    return res.send({ interests: await getActiveInterests() });
+  } catch (error) { return next(error); }
+});
+
+syncRouter.post('/searches', async (req, res, next) => {
+  try {
+    const { source, interestIds } = req.body;
+    if (!getSources().has(source)) return next(invalid('Unknown source'));
+    const searchedAt = readTime(req.body.searchedAt, 'searchedAt');
+    if (searchedAt - Date.now() > CLOCK_SKEW_MS) return next(invalid('searchedAt is in the future'));
+    if (!Array.isArray(interestIds) || !interestIds.every(isId)) return next(invalid('interestIds must be a list of ids'));
+    return res.send({ updated: await saveSearches(source, searchedAt, interestIds) });
   } catch (error) { return next(error); }
 });
 

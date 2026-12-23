@@ -1,6 +1,7 @@
 const { invalid } = require('./fail');
 
 const MAX_ID = 2147483647;
+const MAX_CENTS = 1_000_000_000;
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -21,4 +22,4 @@ function queryInteger(query, name, { min, max, fallback }) {
   return number;
 }
 
-module.exports = { MAX_ID, isPlainObject, isTime, isWhole, isId, queryInteger };
+module.exports = { MAX_ID, MAX_CENTS, isPlainObject, isTime, isWhole, isId, queryInteger };

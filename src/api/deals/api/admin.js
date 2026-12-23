@@ -1,22 +1,26 @@
 const express = require('express');
 const { authenticate, requireAdmin } = require('../../auth');
 const {
-  buildReport, searchListings, addVote, setIgnored, getTaskStatus, STATUS_FILTERS, SORT_ORDERS,
+  buildReport, searchListings, addVote, setIgnored, getTaskStatus, getInterests, saveInterest, deleteInterest,
+  STATUS_FILTERS, SORT_ORDERS,
 } = require('../db');
+const { CATEGORIES } = require('../lib/categories');
 const { fail, invalid } = require('../lib/fail');
+const { cleanInterest } = require('../lib/interest');
 const { getSources } = require('../lib/sources');
 const { isId, queryInteger } = require('../lib/validate');
 
 const REASONS = ['not_interested', 'too_expensive', 'bad_condition', 'too_far', 'have_one'];
 const notFound = fail('DealNotFoundError', 'No listing with that id');
+const interestNotFound = fail('InterestNotFoundError', 'No interest with that id');
 
 const dealsAdminRouter = express.Router();
 dealsAdminRouter.use(authenticate(), requireAdmin);
 
 dealsAdminRouter.param('id', (req, res, next, value) => {
   const id = /^\d{1,10}$/.test(value) ? Number(value) : NaN;
-  if (!isId(id)) return next(invalid('Invalid listing id'));
-  req.listingId = id;
+  if (!isId(id)) return next(invalid('Invalid id'));
+  req.itemId = id;
   return next();
 });
 
@@ -64,7 +68,7 @@ dealsAdminRouter.post('/listings/:id/votes', async (req, res, next) => {
     const { value, reason = null } = req.body;
     if (!['up', 'down', 'cleared'].includes(value)) return next(invalid('value must be up, down or cleared'));
     if (reason !== null && (value !== 'down' || !REASONS.includes(reason))) return next(invalid('Invalid reason'));
-    const vote = await addVote(req.listingId, value, reason);
+    const vote = await addVote(req.itemId, value, reason);
     return vote ? res.send({ vote }) : next(notFound);
   } catch (error) { return next(error); }
 });
@@ -73,7 +77,32 @@ dealsAdminRouter.put('/listings/:id/ignored', async (req, res, next) => {
   try {
     const { ignored } = req.body;
     if (typeof ignored !== 'boolean') return next(invalid('ignored must be true or false'));
-    return await setIgnored(req.listingId, ignored) ? res.send({ ignored }) : next(notFound);
+    return await setIgnored(req.itemId, ignored) ? res.send({ ignored }) : next(notFound);
+  } catch (error) { return next(error); }
+});
+
+dealsAdminRouter.get('/interests', async (req, res, next) => {
+  try {
+    return res.send({ interests: await getInterests(), categories: CATEGORIES });
+  } catch (error) { return next(error); }
+});
+
+dealsAdminRouter.post('/interests', async (req, res, next) => {
+  try {
+    return res.send({ id: await saveInterest(cleanInterest(req.body, getSources())) });
+  } catch (error) { return next(error); }
+});
+
+dealsAdminRouter.put('/interests/:id', async (req, res, next) => {
+  try {
+    const id = await saveInterest(cleanInterest(req.body, getSources()), req.itemId);
+    return id ? res.send({ id }) : next(interestNotFound);
+  } catch (error) { return next(error); }
+});
+
+dealsAdminRouter.delete('/interests/:id', async (req, res, next) => {
+  try {
+    return await deleteInterest(req.itemId) ? res.send({ id: req.itemId }) : next(interestNotFound);
   } catch (error) { return next(error); }
 });
 

@@ -5,6 +5,7 @@ module.exports = {
   ...require('./sync'),
   ...require('./reports'),
   ...require('./votes'),
+  ...require('./interests'),
   ...require('./status'),
   ...require('./seed'),
 };

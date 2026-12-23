@@ -4,6 +4,7 @@ import { SiteContentContainer } from '..';
 import { useAuth } from '../Auth';
 import applyChange from './applyChange';
 import DealCard from './DealCard';
+import DealsHeading from './DealsHeading';
 import { errorMessage, getStatus, searchListings, type ListingPage } from './dealsApi';
 import '../../css/deals.css';
 
@@ -90,10 +91,7 @@ export default function AllDeals() {
   return (
     <SiteContentContainer>
       <div className="deals-page">
-        <div className="deals-heading">
-          <h1>All listings</h1>
-          <Link to="/deals">Today&apos;s report</Link>
-        </div>
+        <DealsHeading title="All listings" />
         <div className="deals-filters">
           <form role="search" onSubmit={search}>
             <input key={searched} type="search" name="search" aria-label="Search titles" placeholder="Search titles"

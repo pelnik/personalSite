@@ -52,6 +52,26 @@ test('the migrations build the same tables as schema.js', async () => {
   }
 });
 
+test('002-interests keeps existing listings', async () => {
+  const [, migrated] = schemas;
+  await client.query(`DROP SCHEMA IF EXISTS ${migrated} CASCADE`);
+  await client.query(`CREATE SCHEMA ${migrated}`);
+  const pool = poolFor(migrated);
+  try {
+    await migrations[0].up(pool);
+    await pool.query(`
+      INSERT INTO listings (source, source_id, title, title_key, price_type, first_seen_at, last_seen_at, repost_group_id)
+      VALUES ('gsa', '1', 'Desk', 'desk', 'bid', now(), now(), 1)`);
+    await pool.query("INSERT INTO votes (listing_id, value) VALUES (1, 'up')");
+    await migrations[1].up(pool);
+    const { rows } = await pool.query(`
+      SELECT title, size, department, found_by_browsing, value FROM listings JOIN votes ON listing_id = listings.id`);
+    expect(rows).toEqual([{ title: 'Desk', size: null, department: null, found_by_browsing: false, value: 'up' }]);
+  } finally {
+    await pool.end();
+  }
+});
+
 test('creating the tables again keeps the votes', async () => {
   const { rows: [{ id }] } = await client.query(`
     INSERT INTO listings (id, source, source_id, title_key, price_type, first_seen_at, last_seen_at, repost_group_id)

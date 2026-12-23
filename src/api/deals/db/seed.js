@@ -1,11 +1,10 @@
-const { stampMigrations } = require('../../migrations');
+const { runMigrations } = require('../../migrations');
 const client = require('./client');
-const { createDealsTables } = require('./schema');
 
-// Votes can't be collected again, so this only creates missing tables.
+// Votes can't be collected again, so this never drops anything. It runs the
+// migrations, which also bring an older database up to date.
 async function createDB() {
-  await createDealsTables();
-  await stampMigrations('deals');
+  await runMigrations('deals');
 }
 
 if (require.main === module) {
