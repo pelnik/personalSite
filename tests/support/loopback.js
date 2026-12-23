@@ -30,6 +30,12 @@ function close(server) {
 // For a module loaded when a test file loads (not inside a test): the server
 // listens before the file's tests run and closes after them. Pass the result
 // to supertest's request().
+//
+// Jest runs afterAll hooks in the order they were registered, and these are
+// registered when the module is required, usually before the test file's own
+// hooks. So the server is already closed in the file's afterAll hooks: don't
+// send requests from them (supertest would quietly start its own server on
+// every interface again).
 function serveDuringFile(app) {
   const server = http.createServer(app);
   beforeAll(() => listen(server));
