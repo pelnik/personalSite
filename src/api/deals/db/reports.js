@@ -7,7 +7,8 @@ const TOP_PICKS = 14;
 const UNCERTAIN_PICKS = 3;
 
 // Something already shown or rated comes back only if it's for sale at a fixed
-// price that has since dropped by 15% or more.
+// price that has since dropped by 15% or more. Shipping doesn't count, because
+// only the price is saved with a showing or a vote.
 const droppedFrom = (price) => `(c.price_type = 'fixed' AND c.price_cents::bigint * 100 <= ${price}::bigint * 85)`;
 
 const PICK_LISTINGS = `
