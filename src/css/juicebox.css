@@ -78,6 +78,23 @@
     font-size: 3rem;
 }
 
+#jbMainContainer #rightHeader {
+    display: flex;
+    align-items: center;
+}
+
+#jbMainContainer .main-site-link {
+    padding: 10px;
+    color: inherit;
+    font-size: 1.25rem;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+#jbMainContainer .main-site-link:hover {
+    text-decoration: underline;
+}
+
 
 #jbMainContainer .formContainer {
     display: flex;

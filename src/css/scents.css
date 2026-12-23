@@ -394,6 +394,17 @@
     padding: 0px 10px 0px;
   }
 
+  .main-site-link {
+    margin-left: 15px;
+    color: white;
+    font-weight: bolder;
+    text-decoration: none;
+  }
+
+  .main-site-link:hover {
+    text-decoration: underline;
+  }
+
   .navbar-action {
     display: flex;
     background: none;

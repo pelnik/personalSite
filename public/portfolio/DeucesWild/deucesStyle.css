@@ -59,6 +59,26 @@ body {
     cursor: pointer;
 }
 
+#mainSiteLink {
+    display: block;
+    width: fit-content;
+    border: 1px solid;
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 10px;
+    color: inherit;
+    text-decoration: none;
+}
+
+/* No room beside the centered logo, so the link goes under it. */
+@media screen and (max-width: 700px) {
+    #mainSiteLink {
+        position: static;
+        margin: 10px;
+    }
+}
+
 #aboutFullTextParent {
     display: block;
     position: absolute;

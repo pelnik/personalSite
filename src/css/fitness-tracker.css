@@ -128,6 +128,21 @@
   border: none;
 }
 
+#fitnessMain #navbarUser {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+#fitnessMain .main-site-link {
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+#fitnessMain .main-site-link:hover {
+  text-decoration: underline;
+}
+
 #fitnessMain .navbar-user {
   display: flex;
   flex-direction: row;

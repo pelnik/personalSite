@@ -208,6 +208,39 @@ test.describe('site menu', () => {
   });
 });
 
+// Every project has a way back to the main site, on any of its pages. The ones
+// with their own navbar say "pelnik.dev"; a few older ones have a home icon.
+test.describe('projects link to the main site', () => {
+  const MAIN_SITE_LINK = 'a[href="/"], a[href="/portfolio"]';
+  const PAGES = [
+    ...PROJECT_LINKS,
+    '/portfolio/qwirty/index.html',
+    '/fitness/activities',
+    '/juicebox/post',
+    '/scents/cart',
+    '/stranger/login',
+  ];
+
+  for (const width of [1280, 360]) {
+    for (const path of PAGES) {
+      test(`${path} at ${width}px`, async ({ page, allowErrors }) => {
+        // KNOWN BUG: at phone width snakeGame.js looks up a board square that
+        // doesn't exist and throws.
+        if (path === '/snake' && width === 360) allowErrors(/reading 'classList'/);
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(path);
+
+        const link = page.locator(MAIN_SITE_LINK).first();
+        await expect(link).toBeInViewport({ ratio: 1 });
+        await link.click();
+
+        await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(portfolio)?$/);
+        await expect(page.getByRole('heading', { name: 'Web Projects' })).toBeVisible();
+      });
+    }
+  }
+});
+
 test.describe('legacy static pages', () => {
   for (const path of [
     '/portfolio/ZooClicker/index.html',
