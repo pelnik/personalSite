@@ -72,7 +72,9 @@ describe('/api/fitness/routines', () => {
       const publicRoutinesFromDB = await getAllPublicRoutines();
 
       const res = await request(app).get('/api/fitness/routines');
-      expect(res.body).toEqual(publicRoutinesFromDB);
+      // Other files create public routines in parallel, so the response can
+      // have more than the earlier read. Part 2 of #73 rewrites this test.
+      expect(res.body).toEqual(expect.arrayContaining(publicRoutinesFromDB));
     });
 
     it('returns an array, not an error object', async () => {
