@@ -1,111 +1,12 @@
 const express = require("express");
 const {
-  createUser,
   getUserById,
   getAllUsers,
-  ensureProfile,
   updateUser,
   getUserByEmail,
 } = require("../db");
-const { createAccount, authenticateAccount, signToken } = require("../../auth");
 const { requireUser, requireAdminUser } = require("./utils.js");
 const usersRouter = express.Router();
-const EMAIL_EXISTS_ERROR = {
-  name: "EmailExistsError",
-  message: "A user by that email already exists",
-};
-
-// POST /api/users/register
-usersRouter.post("/register", async (req, res, next) => {
-  const { username, password, name, email } = req.body;
-
-  if (typeof username !== "string" || !username || typeof password !== "string" || !password) {
-    return next({
-      name: "MissingCredentialsError",
-      message: "Please supply both a username and password",
-    });
-  }
-  if (typeof name !== "string" || !name || name.length > 255 ||
-      typeof email !== "string" || !email || email.length > 255) {
-    return next({
-      name: "MissingProfileFieldsError",
-      message: "Please supply a name and email of up to 255 characters",
-    });
-  }
-  if (password.length < 8) {
-    return next({
-      name: "PasswordLengthError",
-      message: "Password has to be at least 8 characters",
-    });
-  }
-
-  try {
-    if (await getUserByEmail(email)) {
-      return next(EMAIL_EXISTS_ERROR);
-    }
-
-    const account = await createAccount({ username, password });
-    if (!account) {
-      return next({
-        name: "UserExistsError",
-        message: "A user by that username already exists",
-      });
-    }
-    const profile = await createUser({ id: account.id, username, name, email });
-    if (!profile) await updateUser({ id: account.id, name, email });
-
-    res.send({
-      success: true,
-      message: "thank you for signing up",
-      token: signToken(account),
-    });
-  } catch (error) {
-    if (error.code === "23505" && error.constraint === "users_email_key") {
-      return next(EMAIL_EXISTS_ERROR);
-    }
-    const { name, message } = error;
-    return next({ name, message });
-  }
-});
-
-// POST /api/users/login
-usersRouter.post("/login", async (req, res, next) => {
-  const { username, password } = req.body;
-
-  if (!username || !password) {
-    return next({
-      name: "MissingCredentialsError",
-      message: "Please supply both a username and password",
-    });
-  }
-
-  try {
-    const account = await authenticateAccount({ username, password });
-    if (!account) {
-      return next({
-        name: "IncorrectCredentialsError",
-        message: "Username or password is incorrect",
-      });
-    }
-
-    const user = await ensureProfile(account);
-    if (!user.is_active) {
-      return next({
-        name: "ProfileInactive",
-        message: "Your profile is no longer active",
-      });
-    }
-
-    res.send({
-      success: true,
-      message: "you're logged in!",
-      token: signToken(account),
-      user,
-    });
-  } catch ({ name, message }) {
-    next({ name, message });
-  }
-});
 
 // GET /api/users/me * get single user info
 usersRouter.get("/me", requireUser, async (req, res, next) => {
