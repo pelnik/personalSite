@@ -79,7 +79,7 @@
 .deals-table tbody th { font-weight: 400; }
 .deals-runs td { white-space: nowrap; }
 .deals-bars :is(th, td):first-child { width: 34%; overflow-wrap: anywhere; }
-.deals-bar-line { display: flex; align-items: center; gap: .4rem; line-height: 1.35; }
+.deals-bar-line { position: relative; display: flex; align-items: center; gap: .4rem; line-height: 1.35; }
 .deals-bar-line > span[aria-hidden] { flex: none; min-width: 1px; height: .8rem; border-radius: 0 4px 4px 0; }
 .deals-faint { opacity: .6; }
 .deals-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -31,7 +31,7 @@ test('with no data, every list is empty', async () => {
     const body = await stats(`days=${days}&timeZone=America/Chicago`);
     expect(body).toMatchObject({
       unit: days === 30 ? 'day' : 'week',
-      runDays: [], newByCategory: [], newBySource: [], newByInterest: [], votesByWeek: [], ignoredByWeek: [],
+      tasks: [], runDays: [], newByCategory: [], newBySource: [], newByInterest: [], votesByWeek: [], ignoredByWeek: [],
       votesByCategory: [], votesBySource: [], votesByReason: [], votesByPick: [], accuracy: [],
     });
     // Whole weeks, starting on a Monday and ending today.
@@ -59,6 +59,16 @@ describe('runs', () => {
       ['gsa', 'worked'], ['gsa', 'unfinished'], ['gsa', 'problem'], ['gsa', 'worked'], ['gsa-ratings', 'running'],
     ]);
     expect(runDays[2].day).toBe(daysAgo(2).slice(0, 10));
+  });
+
+  test('a task that stopped running is still listed', async () => {
+    await run('recent', { task: 'ratings', startedAt: daysAgo(1), finishedAt: daysAgo(1) });
+    await run('stopped', { startedAt: daysAgo(80), finishedAt: daysAgo(80) });
+    await run('retired', { task: 'old-site', startedAt: daysAgo(200), finishedAt: daysAgo(200) });
+    const month = await stats();
+    expect(month.tasks).toEqual(['gsa', 'ratings']);
+    expect(month.runDays.map(({ task }) => task)).toEqual(['ratings']);
+    expect((await stats('days=365&timeZone=UTC')).tasks).toEqual(['gsa', 'old-site', 'ratings']);
   });
 
   test("a run just before midnight belongs to that time zone's day", async () => {

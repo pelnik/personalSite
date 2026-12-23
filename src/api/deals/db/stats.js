@@ -55,6 +55,16 @@ async function getRunDays(timeZone, start) {
   return rows;
 }
 
+// Every task from the last 90 days or the range, whichever is longer, so one
+// that stopped running keeps its row.
+async function getTasks(start) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT task FROM collector_runs WHERE started_at >= LEAST($1, now() - interval '90 days') ORDER BY task`,
+    [start]
+  );
+  return rows.map(({ task }) => task);
+}
+
 async function getRuns({ day, task, timeZone }) {
   const { rows } = await client.query(
     `SELECT id, task, source, started_at AS "startedAt", finished_at AS "finishedAt", pages, listings, problem,
@@ -156,6 +166,7 @@ async function getStats(days, timeZone) {
   return {
     ...range,
     unit,
+    tasks: await getTasks(start),
     runDays: await getRunDays(timeZone, start),
     newByCategory: await countNewListings(CATEGORY, unit, timeZone, start),
     newBySource: await countNewListings('l.source', unit, timeZone, start),

@@ -25,6 +25,20 @@ test('clicking a day with a problem shows its runs', async ({ page }) => {
   await expect(runs).toHaveCount(6);
 });
 
+test('an error loading one day goes away when another day loads', async ({ page, allowErrors }) => {
+  allowErrors(/500/);
+  await page.route('**/api/deals/runs?*', (route) => route.fulfill({ status: 500, json: { message: 'Database is down' } }), { times: 1 });
+  await page.goto('/deals/diagnostics');
+  const runs = page.getByRole('region', { name: 'Runs', exact: true });
+  await expect(runs).toBeVisible();
+  await square(page, 'gsa', "didn't finish").click();
+  await expect(page.getByRole('alert')).toHaveText('Database is down');
+  await expect(runs).toHaveCount(0);
+  await square(page, 'shop', 'had a problem').click();
+  await expect(runs).toContainText('Page layout changed');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('the arrow keys move between days', async ({ page }) => {
   await page.goto('/deals/diagnostics');
   await square(page, 'gsa', "didn't finish").click();
@@ -74,6 +88,8 @@ test('charts votes, and says so when there is nothing yet', async ({ page, reque
     const byCategory = chart(page, 'Likes by category').getByRole('row').nth(1);
     await expect(byCategory).toContainText('Unsorted');
     await expect(byCategory).toContainText('0% of 1');
+    // The labels for screen readers don't make the document itself taller than the window.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0);
     const votes = chart(page, 'Votes over time');
     await votes.getByRole('button', { name: 'Show numbers' }).click();
     await expect(votes.locator('tbody tr').first()).toHaveText(/^Week of .*010$/);

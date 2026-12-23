@@ -78,6 +78,7 @@ export type DealsStats = {
   days: string[];
   weeks: string[];
   unit: 'day' | 'week';
+  tasks: string[];
   runDays: { task: string; day: string; result: RunResult }[];
   newByCategory: { bucket: string; name: string; count: number }[];
   newBySource: { bucket: string; name: string; count: number }[];

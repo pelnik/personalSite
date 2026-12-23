@@ -15,11 +15,10 @@ export type RunDay = { task: string; day: string };
 
 // One row per task and one square per day. The squares are one stop for the
 // Tab key; the arrow keys move between them.
-export default function RunCalendar({ days, runDays, selected, onSelect }: {
-  days: string[]; runDays: (RunDay & { result: RunResult })[]; selected: RunDay | null; onSelect: (day: RunDay) => void;
+export default function RunCalendar({ tasks, days, runDays, selected, onSelect }: {
+  tasks: string[]; days: string[]; runDays: (RunDay & { result: RunResult })[]; selected: RunDay | null; onSelect: (day: RunDay) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const tasks = [...new Set(runDays.map(({ task }) => task))];
   const results = new Map(runDays.map(({ task, day, result }) => [`${task} ${day}`, result]));
   const [current, setCurrent] = useState<[number, number] | null>(null);
   const [row, column] = current && current[0] < tasks.length && current[1] < days.length ? current : [0, days.length - 1];

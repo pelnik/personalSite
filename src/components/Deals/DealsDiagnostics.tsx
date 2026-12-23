@@ -123,6 +123,7 @@ export default function DealsDiagnostics() {
   const [selected, setSelected] = useState<RunDay | null>(null);
   const [runs, setRuns] = useState<CollectorRun[]>();
   const [error, setError] = useState('');
+  const [runsError, setRunsError] = useState('');
 
   useEffect(() => { document.title = 'Deals diagnostics - Matthew Pelnik'; }, []);
 
@@ -147,9 +148,14 @@ export default function DealsDiagnostics() {
     async function load() {
       try {
         const result = await getRuns(token, selected);
-        if (active) setRuns(result.runs);
+        if (!active) return;
+        setRuns(result.runs);
+        setRunsError('');
       } catch (cause) {
-        if (active) setError(errorMessage(cause));
+        if (!active) return;
+        // The heading already names the new day, so don't leave another day's runs under it.
+        setRuns(undefined);
+        setRunsError(errorMessage(cause));
       }
     }
     void load();
@@ -172,9 +178,11 @@ export default function DealsDiagnostics() {
             <p>Since {fullDay(loaded.stats.firstDay)}. Charts start on a Monday, so every week is whole.</p>
             <h2>Are they running?</h2>
             <section className="deals-chart" aria-label="Runs by day">
-              <RunCalendar days={loaded.stats.days} runDays={loaded.stats.runDays} selected={selected} onSelect={setSelected} />
+              <RunCalendar tasks={loaded.stats.tasks} days={loaded.stats.days} runDays={loaded.stats.runDays}
+                selected={selected} onSelect={setSelected} />
               <h3>{selected ? `${selected.task} on ${fullDay(selected.day)}` : 'Last 50 runs'}</h3>
               {selected && <button type="button" onClick={() => setSelected(null)}>Show the last 50</button>}
+              {runsError && <p role="alert" className="deal-error">{runsError}</p>}
               {runs && <RunTable runs={runs} />}
             </section>
             <Charts stats={loaded.stats} />
