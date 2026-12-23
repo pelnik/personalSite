@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { MainSiteLink } from '../../../components';
 import { useAuth } from '../../../components/Auth';
 
 import Tooltip from '@mui/joy/Tooltip';
@@ -53,6 +54,7 @@ function Navbar(props) {
             </li>
           ) : null}
         </ul>
+        <MainSiteLink />
       </div>
     </div>
   );

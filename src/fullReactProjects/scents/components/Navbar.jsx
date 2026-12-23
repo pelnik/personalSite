@@ -5,6 +5,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import LogoutIcon from '@mui/icons-material/Logout';
 import LoginIcon from '@mui/icons-material/Login';
 import Tooltip from '@mui/material/Tooltip';
+import { MainSiteLink } from '../../../components';
 
 function Navbar({ logUserOut, token, user, cartQuantities }) {
   const navigate = useNavigate();
@@ -86,6 +87,7 @@ function Navbar({ logUserOut, token, user, cartQuantities }) {
             </Link>
           </Tooltip>
         )}
+        <MainSiteLink />
       </div>
     </div>
   );

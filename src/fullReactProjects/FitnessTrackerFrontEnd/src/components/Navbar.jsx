@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavbarUser, NavbarNoUser } from './';
+import { MainSiteLink } from '../../../../components';
 import { Link, useNavigate } from 'react-router-dom';
 import { default as Logo } from '../Media/Logo';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -37,6 +38,7 @@ const Navbar = ({ token }) => {
       </div>
       <div id="navbarUser">
         {token ? <NavbarUser /> : <NavbarNoUser />}
+        <MainSiteLink />
       </div>
     </div>
   );
