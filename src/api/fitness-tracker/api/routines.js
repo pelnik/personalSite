@@ -89,12 +89,30 @@ routinesRouter.delete('/:routineId', requireUser, async (req, res, next) => {
 });
 
 // POST /api/routines/:routineId/activities
-routinesRouter.post('/:routineId/activities', async (req, res, next) => {
+routinesRouter.post('/:routineId/activities', requireUser, async (req, res, next) => {
   let { routineId } = req.params;
   routineId = Number(routineId);
   const { activityId, count, duration } = req.body;
 
   try {
+    const existingRoutine = await getRoutineById(routineId);
+
+    if (!existingRoutine) {
+      next({
+        name: 'RoutineNotExist',
+        message: "Routine doesn't exist",
+      });
+      return;
+    }
+
+    if (existingRoutine.creatorId !== req.user.id) {
+      next({
+        name: 'CannotUpdateAnotherUserRoutine',
+        message: 'Updates only allowed for routines you created',
+      });
+      return;
+    }
+
     const routine = await addActivityToRoutine({
       routineId,
       activityId,

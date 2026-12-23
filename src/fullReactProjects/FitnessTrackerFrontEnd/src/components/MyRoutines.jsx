@@ -153,6 +153,7 @@ const MyRoutines = ({
                     </button>
                     {showActivity[post.id] ? (
                       <AddActivityToRoutine
+                        token={token}
                         activities={activities}
                         routineId={post.id}
                         setShowActivity={setShowActivity}

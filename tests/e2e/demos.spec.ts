@@ -133,6 +133,33 @@ test.describe('Fitness Tracker demo', () => {
     await expect(page.getByRole('button', { name: 'Log Out' })).toBeVisible();
   });
 
+  test('adds an activity to a private routine from My Routines', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('Username').fill('albert');
+    await page.getByLabel('Password').fill('bertie99');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL('/');
+
+    await page.goto('/fitness/my-routines');
+    // Leg Day is private, so this doesn't change the public routines screenshot.
+    const legDay = page
+      .locator('.my-routine-container')
+      .filter({ has: page.getByRole('heading', { name: 'Name: Leg Day' }) });
+    await legDay.getByRole('button', { name: 'Add Activity to Routine' }).click();
+
+    // Take whichever activity the form offers first, so a retry against the same
+    // database picks one that isn't on the routine yet.
+    const select = legDay.locator('select[name="add-activity"]');
+    const activityName = (await select.locator('option').first().textContent()) ?? '';
+    expect(activityName).not.toBe('');
+    await select.selectOption({ label: activityName });
+    await legDay.locator('input[name="count"]').fill('5');
+    await legDay.locator('input[name="duration"]').fill('10');
+    await legDay.getByRole('button', { name: 'Submit' }).click();
+
+    await expect(legDay.getByRole('heading', { name: `Name: ${activityName}` })).toBeVisible();
+  });
+
   test('rejects a wrong password', async ({ page, allowErrors }) => {
     allowErrors(/HTTP 400: .*\/api\/auth\/login$/, /status of 400 \(Bad Request\)/);
     await page.goto('/login');

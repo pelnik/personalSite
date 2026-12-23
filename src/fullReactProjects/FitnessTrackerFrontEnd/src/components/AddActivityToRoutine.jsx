@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { addActivityToRoutine } from '../apiAdapters';
 
 function AddActivityToRoutine({
+  token,
   activities,
   routineId,
   setShowActivity,
@@ -35,6 +36,7 @@ function AddActivityToRoutine({
 
   async function onFormSubmit() {
     const result = await addActivityToRoutine(
+      token,
       routineId,
       selectedActivity,
       count,

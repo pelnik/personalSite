@@ -107,6 +107,7 @@ export async function getAllActivities() {
 }
 
 export async function addActivityToRoutine(
+  token,
   routineId,
   activityId,
   count,
@@ -117,6 +118,7 @@ export async function addActivityToRoutine(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
         activityId,
