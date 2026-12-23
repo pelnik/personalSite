@@ -24,7 +24,8 @@ const IS_OPEN = `
   END`;
 
 // Joined as `vote`. A listing has one row here once it has ever been rated,
-// with the value 'cleared' if the rating was taken back.
+// with the value 'cleared' if the rating was taken back. This is the listing's
+// own vote; reports go by the latest vote on any of its reposts.
 const LATEST_VOTES = `(
   SELECT DISTINCT ON (listing_id) listing_id, value, reason FROM votes ORDER BY listing_id, id DESC
 )`;
@@ -50,7 +51,8 @@ const SORT_ORDERS = {
   score: 'l.score DESC NULLS LAST',
   newest: 'l.first_seen_at DESC',
   price: 'l.price_cents + COALESCE(l.shipping_cents, 0) NULLS LAST',
-  ending: 'l.auction_ends_at > now() DESC NULLS LAST, l.auction_ends_at',
+  // Running auctions by how soon they end, then the ones that ended last.
+  ending: 'l.auction_ends_at > now() DESC NULLS LAST, abs(extract(epoch FROM l.auction_ends_at - now()))',
 };
 
 async function findRepostGroup(db, source, values) {

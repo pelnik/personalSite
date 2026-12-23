@@ -113,14 +113,15 @@ describe('GET /listings', () => {
       listing({ sourceId: 'shipped', priceCents: 50, shippingCents: 500 }),
       auction({ sourceId: 'later', priceCents: null, auctionEndsAt: daysAhead(5) }),
       auction({ sourceId: 'soon', priceCents: 200, auctionEndsAt: daysAhead(1) }),
+      auction({ sourceId: 'long-ended', priceCents: 950, auctionEndsAt: daysAgo(6) }),
       auction({ sourceId: 'ended', priceCents: 900, auctionEndsAt: daysAgo(1) }),
     ], daysAgo(1));
     await setScores({ old: 0.5, soon: 0.9 });
 
     expect((await names('?status=all')).slice(0, 2)).toEqual(['soon', 'old']);
     expect((await names('?status=all&sort=newest')).at(-1)).toBe('old');
-    expect(await names('?status=all&sort=price')).toEqual(['cheap', 'soon', 'old', 'shipped', 'ended', 'later']);
-    expect((await names('?status=all&sort=ending')).slice(0, 3)).toEqual(['soon', 'later', 'ended']);
+    expect(await names('?status=all&sort=price')).toEqual(['cheap', 'soon', 'old', 'shipped', 'ended', 'long-ended', 'later']);
+    expect((await names('?status=all&sort=ending')).slice(0, 4)).toEqual(['soon', 'later', 'ended', 'long-ended']);
   });
 
   test('searches titles literally and filters by source', async () => {
