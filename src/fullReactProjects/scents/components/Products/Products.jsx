@@ -8,11 +8,9 @@ import {
   addCartItem,
   getAllCategories,
   updateCartQuantity,
-} from '../../apiAdapters';
-import { CategoryFilter } from '..';
+} from '../../api-adapter';
+import { CategoryFilter, Spinner } from '..';
 import { productSizeLabels } from '../../utils';
-
-import { Oval } from 'react-loader-spinner';
 
 const sizeOrder = Object.keys(productSizeLabels);
 const initialCartInput = { show: false, amount: 1, error: '' };
@@ -24,7 +22,6 @@ function Products({
   cart,
   setCart,
   getCart,
-  setCategoryList,
 }) {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -45,7 +42,7 @@ function Products({
         setProducts(result.products);
       }
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
 
@@ -58,7 +55,7 @@ function Products({
         );
       }
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
 
@@ -129,11 +126,10 @@ function Products({
       const result = await getAllCategories();
       if (result.success) {
         setCategories(result.categories);
-        setCategoryList(result.categories);
         return result;
       }
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
 
@@ -207,7 +203,7 @@ function Products({
           <button
             className="add-button product-button"
             onClick={() => {
-              navigate('/products/new');
+              navigate('/scents/products/new');
             }}
           >
             Add New Product
@@ -295,7 +291,7 @@ function Products({
               const isAdding = pendingProductId === product.id;
               return (
                 <div className="products-container" key={groupKey}>
-                  <Link className="product-detail" to={`/products/${product.id}`}>
+                  <Link className="product-detail" to={`/scents/products/${product.id}`}>
                     <div className="product-image-box">
                       {product.inventory <= 0 ? (
                         <span className="sold-out-icon">SOLD OUT</span>
@@ -385,16 +381,7 @@ function Products({
                       ) : null}
                       {isAdding ? (
                         <div className="spinner-container">
-                          <Oval
-                            className="loading-spinner"
-                            height="2em"
-                            width="2em"
-                            color="#db7c5a"
-                            ariaLabel="Adding to cart"
-                            secondaryColor="#db7c5a"
-                            strokeWidth={20}
-                            strokeWidthSecondary={20}
-                          />
+                          <Spinner size="2em" label="Adding to cart" />
                         </div>
                       ) : null}
                     </div>
@@ -416,7 +403,7 @@ function Products({
                               pic_url: product.pic_url,
                               inventory: product.inventory,
                             });
-                            navigate(`/products/edit/${product.id}`);
+                            navigate(`/scents/products/edit/${product.id}`);
                           }}
                         >
                           Edit

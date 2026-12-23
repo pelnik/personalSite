@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { createCategory } from '../../apiAdapters';
+import { createCategory } from '../../api-adapter';
 
 function CategoryFilter({ token, user }) {
   const [showForm, setShowForm] = useState(false);
   const [category_name, setCategory_name] = useState('');
+  const [error, setError] = useState('');
 
   async function postNewCategory() {
     try {
@@ -11,16 +12,16 @@ function CategoryFilter({ token, user }) {
         const result = await createCategory(token, category_name);
         if (result.success) {
           setCategory_name('');
+          setError('');
           setShowForm(!showForm);
         } else {
           setError(result.message);
-          console.log('creating new category failed error');
         }
       } else {
         setError('You have to be an admin to add a new category.');
       }
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
 
@@ -62,6 +63,11 @@ function CategoryFilter({ token, user }) {
               </button>
             </div>
           </form>
+          {error ? (
+            <p className="cart-warning" role="alert">
+              {error}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 
 import {
   PaymentElement,
@@ -6,24 +6,20 @@ import {
   useElements,
 } from '@stripe/react-stripe-js';
 
-const BASE_URL = window.location.origin;
-
-function StripeCheckout({ cart, hasItems }) {
+function StripeCheckout({ cart }) {
   const stripe = useStripe();
   const elements = useElements();
 
   const [error, setError] = useState(null);
 
-  const total = hasItems
-    ? cart.items
-        .reduce((x, y) => {
-          const cleanY = y.product_price.slice(1);
-          const numY = parseFloat(cleanY);
+  const total = cart.items
+    .reduce((x, y) => {
+      const cleanY = y.product_price.slice(1);
+      const numY = parseFloat(cleanY);
 
-          return x + numY * y.quantity;
-        }, 0)
-        .toFixed(2)
-    : 0;
+      return x + numY * y.quantity;
+    }, 0)
+    .toFixed(2);
 
   const handleSubmit = async (event) => {
     // We don't want to let default form submission happen here,
@@ -36,9 +32,9 @@ function StripeCheckout({ cart, hasItems }) {
       return;
     }
 
-    const fullURL = new URL(`${BASE_URL}/stripe-payment-status`);
+    const fullURL = new URL(`${window.location.origin}/scents/stripe-payment-status`);
 
-    fullURL.searchParams.set('cart-id', cart?.id);
+    fullURL.searchParams.set('cart-id', cart.id);
 
     const result = await stripe.confirmPayment({
       //`Elements` instance that was used to create the Payment Element
@@ -53,7 +49,7 @@ function StripeCheckout({ cart, hasItems }) {
     }
   };
 
-  return hasItems ? (
+  return (
     <div id="stripe-checkout-page">
       <form id="stripe-checkout-form" onSubmit={handleSubmit}>
         <p id="stripe-checkout-text">Thank you! Your total today is ${total}</p>
@@ -73,8 +69,6 @@ function StripeCheckout({ cart, hasItems }) {
         </button>
       </form>
     </div>
-  ) : (
-    <p>You need some items!</p>
   );
 }
 

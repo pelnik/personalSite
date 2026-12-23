@@ -1,41 +1,4 @@
-const BASE_URL = 'https://pelnik.dev/api/scents';
-
-export const registerNewUser = async (name, email, username, password) => {
-  try {
-    const response = await fetch(`${BASE_URL}/users/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: name,
-        email: email,
-        username: username,
-        password: password,
-      }),
-    });
-
-    const result = await response.json();
-    return result;
-  } catch (error) {
-    console.error(error);
-  }
-};
-
-export const logUserIn = async (username, password) => {
-  try {
-    const response = await fetch(`${BASE_URL}/users/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: username,
-        password: password,
-      }),
-    });
-    const result = await response.json();
-    return result;
-  } catch (error) {
-    console.error(error);
-  }
-};
+const BASE_URL = '/api/scents';
 
 export const usersMe = async (token) => {
   try {
@@ -47,25 +10,6 @@ export const usersMe = async (token) => {
       },
     });
 
-    const result = await response.json();
-    return result;
-  } catch (error) {
-    console.error(error);
-  }
-};
-
-export const editUsername = async (id, token, username) => {
-  try {
-    const response = await fetch(`${BASE_URL}/users/${id}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        username: username,
-      }),
-    });
     const result = await response.json();
     return result;
   } catch (error) {

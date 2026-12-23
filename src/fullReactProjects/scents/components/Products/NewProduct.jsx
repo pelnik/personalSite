@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { createProduct } from '../../apiAdapters';
+import { createProduct, getAllCategories } from '../../api-adapter';
 
-function NewProduct({ token, user, categoryList }) {
+function NewProduct({ token, user }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -14,9 +14,23 @@ function NewProduct({ token, user, categoryList }) {
   const [color, setColor] = useState('');
   const [fragrance, setFragrance] = useState('');
   const [error, setError] = useState('');
-  const [categories, setCategories] = useState(categoryList);
+  const [categories, setCategories] = useState([]);
 
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadCategories() {
+      const result = await getAllCategories();
+      if (active && result?.success) setCategories(result.categories);
+    }
+
+    void loadCategories();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function postNewProduct() {
     try {
@@ -51,17 +65,16 @@ function NewProduct({ token, user, categoryList }) {
             setCategory_id(1);
             setColor('');
             setFragrance('');
-            navigate('/');
+            navigate('/scents');
           } else {
             setError(result.message);
-            console.log('creating new product failed error');
           }
         }
       } else {
         setError('You have to be an admin to add a new product.');
       }
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
 

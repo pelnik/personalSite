@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { updateCartQuantity, deleteCartItem } from '../../apiAdapters';
+import { updateCartQuantity, deleteCartItem } from '../../api-adapter';
 import { productSizeLabels } from '../../utils';
+import { Spinner } from '..';
 
-import { Oval } from 'react-loader-spinner';
 import DeleteIcon from '@mui/icons-material/Delete';
 import Tooltip from '@mui/material/Tooltip';
 
@@ -14,7 +14,7 @@ function Cart({
   cartQuantities,
   setCartQuantities,
   hasItems,
-  initialLoad,
+  loading,
 }) {
   const navigate = useNavigate();
 
@@ -211,28 +211,16 @@ function Cart({
   }
 
   function handleCheckoutClick() {
-    navigate('/stripe-checkout');
+    navigate('/scents/stripe-checkout');
   }
 
   return (
     <div id="full-cart-page">
       {!token ? (
         <p>Please log in to use the cart.</p>
-      ) : initialLoad ? (
+      ) : loading ? (
         <div className="full-loading-screen">
-          <Oval
-            className="loading-spinner"
-            height={'4em'}
-            width={'4em'}
-            color="#db7c5a"
-            wrapperStyle={{}}
-            wrapperClass=""
-            visible={true}
-            ariaLabel="oval-loading"
-            secondaryColor="#db7c5a"
-            strokeWidth={20}
-            strokeWidthSecondary={20}
-          />
+          <Spinner size="4em" />
         </div>
       ) : (
         <>
@@ -240,7 +228,7 @@ function Cart({
             {hasItems ? (
               [...cart.items]
                 .sort((first, second) => {
-                  return first.id < second.id;
+                  return second.id - first.id;
                 })
                 .map((item) => {
                   return (
@@ -284,12 +272,9 @@ function Cart({
                                         : null
                                     }
                                     onClick={(evt) => {
-                                      cartQuantities[item.id].loaders.edit
-                                        ? null
-                                        : handleQuantityChangeSubmit(
-                                            evt,
-                                            item.id
-                                          );
+                                      if (!cartQuantities[item.id].loaders.edit) {
+                                        handleQuantityChangeSubmit(evt, item.id);
+                                      }
                                     }}
                                     type="submit"
                                   >
@@ -309,19 +294,7 @@ function Cart({
                                     className="spinner-container"
                                   >
                                     {cartQuantities[item.id].loaders.edit ? (
-                                      <Oval
-                                        className="loading-spinner"
-                                        height={'0.75em'}
-                                        width={'0.75em'}
-                                        color="#db7c5a"
-                                        wrapperStyle={{}}
-                                        wrapperClass=""
-                                        visible={true}
-                                        ariaLabel="oval-loading"
-                                        secondaryColor="#db7c5a"
-                                        strokeWidth={20}
-                                        strokeWidthSecondary={20}
-                                      />
+                                      <Spinner size="0.75em" />
                                     ) : null}
                                   </div>
                                 </div>
@@ -347,9 +320,9 @@ function Cart({
                                       : 'delete-icon'
                                   }
                                   onClick={(evt) => {
-                                    cartQuantities[item.id].loaders.delete
-                                      ? null
-                                      : handleDeleteClick(evt, item.id);
+                                    if (!cartQuantities[item.id].loaders.delete) {
+                                      handleDeleteClick(evt, item.id);
+                                    }
                                   }}
                                 />
                                 <div
@@ -363,19 +336,7 @@ function Cart({
                                   className="spinner-container"
                                 >
                                   {cartQuantities[item.id].loaders.delete ? (
-                                    <Oval
-                                      className="loading-spinner"
-                                      height={'1em'}
-                                      width={'1em'}
-                                      color="#6a97a6"
-                                      wrapperStyle={{}}
-                                      wrapperClass=""
-                                      visible={true}
-                                      ariaLabel="oval-loading"
-                                      secondaryColor="#6a97a6"
-                                      strokeWidth={20}
-                                      strokeWidthSecondary={20}
-                                    />
+                                    <Spinner size="1em" color="#6a97a6" />
                                   ) : null}
                                 </div>
                               </div>

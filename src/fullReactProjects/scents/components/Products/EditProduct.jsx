@@ -1,8 +1,19 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { updateProduct } from '../../apiAdapters';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { updateProduct } from '../../api-adapter';
 
-function EditProduct({ token, user, selectedProduct, setSelectedProduct }) {
+// The product comes from the store page, so it's missing after a refresh.
+function EditProduct(props) {
+  const { product_id } = useParams();
+
+  return props.selectedProduct.product_id === Number(product_id) ? (
+    <EditProductForm {...props} />
+  ) : (
+    <Navigate to="/scents" replace />
+  );
+}
+
+function EditProductForm({ token, user, selectedProduct, setSelectedProduct }) {
   const [name, setName] = useState(selectedProduct.name);
   const [description, setDescription] = useState(selectedProduct.description);
   const [price, setPrice] = useState(selectedProduct.price.replace('$', ''));
@@ -41,14 +52,14 @@ function EditProduct({ token, user, selectedProduct, setSelectedProduct }) {
           );
           if (result.success) {
             setSelectedProduct({});
-            navigate('/');
+            navigate('/scents', { replace: true });
           }
         }
       } else {
         setError('You have to be an admin to edit a product.');
       }
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
   return (

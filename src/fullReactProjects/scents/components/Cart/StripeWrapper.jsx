@@ -1,46 +1,44 @@
 import React, { useState, useEffect } from 'react';
-
 import { Elements } from '@stripe/react-stripe-js';
-import { loadStripe } from '@stripe/stripe-js';
 
-import { stripeSecret } from '../../apiAdapters';
-
-// Make sure to call `loadStripe` outside of a component’s render to avoid
-// recreating the `Stripe` object on every render.
-const stripePromise = loadStripe(
-  'pk_test_51MvPLvDL8W5WinuDzV4Ky34H450ujpVjQXHLfCb2oZ4u0ZrrxXAIFowf1klW3GGdpdlejzaU5NcWPtnI1z8LJZsg00YoYbXcsw'
-);
+import { stripeSecret } from '../../api-adapter';
+import { getStripe } from '../../utils/stripe';
 
 function StripeWrapper({ token, children }) {
   const [secret, setSecret] = useState('');
-
-  async function getUserSecret(token) {
-    try {
-      const secretResponse = await stripeSecret(token);
-      if (secretResponse.success) {
-        setSecret(secretResponse.client_secret);
-      }
-    } catch (error) {
-      console.error('error getting user secret');
-    }
-  }
-
-  const options = {
-    clientSecret: secret,
-  };
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (token) {
-      getUserSecret(token);
+    let active = true;
+
+    async function getUserSecret() {
+      const result = await stripeSecret(token);
+      if (!active) return;
+      if (result?.success) {
+        setSecret(result.client_secret);
+      } else {
+        setError(result?.message ?? 'Could not start the checkout.');
+      }
     }
+
+    void getUserSecret();
+    return () => {
+      active = false;
+    };
   }, [token]);
 
-  return token && secret ? (
-    <Elements stripe={stripePromise} options={options}>
+  if (error) {
+    return (
+      <p className="cart-warning" role="alert">
+        {error}
+      </p>
+    );
+  }
+
+  return secret ? (
+    <Elements stripe={getStripe()} options={{ clientSecret: secret }}>
       {children}
     </Elements>
-  ) : !token ? (
-    <div>You need to be logged in to checkout!</div>
   ) : (
     <div>loading...</div>
   );

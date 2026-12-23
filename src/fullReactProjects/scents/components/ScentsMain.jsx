@@ -1,171 +1,139 @@
 import React, { useState, useEffect } from 'react';
-import { Routes, Route, useNavigate } from 'react-router-dom';
+import { Navigate, Routes, Route } from 'react-router-dom';
 
 import {
   Navbar,
-  LoginRegister,
   Cart,
-  Checkout,
   StripeWrapper,
   Products,
   SingleProduct,
   NewProduct,
   UserProfile,
   EditProfile,
+  RequireUser,
   NotFound,
   AdminUsersPage,
   EditUser,
   EditProduct,
-  CheckoutConfirmation,
   PaymentStatus,
   StripeCheckout,
 } from './';
 
-import { usersMe, getActiveCart } from '../apiAdapters';
-import { getTokenFromLocalStorage, saveToLocalStorage } from '../utils';
+import { usersMe, getActiveCart } from '../api-adapter';
+import { useAuth } from '../../../components/Auth';
+import '../../../css/scents.css';
 
-// React docs recommend checking the first load like this
-// https://react.dev/learn/you-might-not-need-an-effect
-let initialLoad = true;
-const initialLocalToken = getTokenFromLocalStorage();
+function createCartQuantities(cart) {
+  const newCartQuantity = {};
 
-const Main = () => {
-  const [cart, setCart] = useState({});
-  const hasCart = Object.keys(cart).length > 0;
-  const hasItems = hasCart && cart.items.length > 0;
+  cart.items?.forEach((item) => {
+    newCartQuantity[item.id] = {
+      quantity: item.quantity,
+      showEdit: false,
+      error: '',
+      loaders: {
+        edit: false,
+        delete: false,
+      },
+    };
+  });
+  return newCartQuantity;
+}
 
-  const [token, setToken] = useState(initialLocalToken);
-  const [user, setUser] = useState({});
-  const [selectedProduct, setSelectedProduct] = useState({});
-  const [categoryList, setCategoryList] = useState([]);
-  const navigate = useNavigate();
+async function getCart(token) {
+  const response = await getActiveCart(token);
 
-  const [cartQuantities, setCartQuantities] = useState(
-    createCartQuantities(cart)
-  );
-
-  async function getUser(token) {
-    try {
-      const result = await usersMe(token);
-
-      if (result.success) {
-        return result.user;
-      } else {
-        console.error('Could not get user.');
-        return {};
-      }
-    } catch (error) {
-      console.log(error);
-    }
+  if (response?.success) {
+    return response.cart;
+  } else {
+    console.error('error getting cart');
+    return {};
   }
+}
+
+const ScentsMain = () => {
+  const { token, logout } = useAuth();
+  const [cart, setCart] = useState({});
+  const hasItems = cart.items?.length > 0;
+
+  const [user, setUser] = useState({});
+  const [userError, setUserError] = useState('');
+  const [loading, setLoading] = useState(Boolean(token));
+  const [selectedProduct, setSelectedProduct] = useState({});
+
+  const [cartQuantities, setCartQuantities] = useState({});
 
   // Cart stuff
-  const [prevCartItems, setPrevCartItems] = useState(cart?.items);
-  if (cart?.items !== prevCartItems) {
-    setPrevCartItems(cart?.items);
+  const [prevCartItems, setPrevCartItems] = useState(cart.items);
+  if (cart.items !== prevCartItems) {
+    setPrevCartItems(cart.items);
     setCartQuantities(createCartQuantities(cart));
   }
 
-  function createCartQuantities(cart) {
-    if (hasCart) {
-      const items = cart.items;
-      const newCartQuantity = {};
-
-      items.forEach((item) => {
-        newCartQuantity[item.id] = {
-          quantity: item.quantity,
-          showEdit: false,
-          error: '',
-          loaders: {
-            edit: false,
-            delete: false,
-          },
-        };
-      });
-      return newCartQuantity;
-    } else {
-      return {};
-    }
-  }
-
-  async function getCart(token) {
-    try {
-      const response = await getActiveCart(token);
-      const cart = response.cart;
-
-      if (response.success) {
-        return cart;
-      } else {
-        console.error('error getting cart');
-        return {};
-      }
-    } catch (error) {
-      console.error('error getting cart', error);
-    }
-  }
-
-  async function logUserOut() {
-    setToken('');
-    setCart({});
-    setUser({});
-    saveToLocalStorage('');
-    navigate('/loginregister');
-  }
-
-  async function mainLogUserIn(token) {
-    const allPromises = await Promise.all([getUser(token), getCart(token)]);
-
-    const user = allPromises[0];
-    const cart = allPromises[1];
-
-    setToken(token);
-    setCart(cart);
-    setUser(user);
-    saveToLocalStorage(token);
-  }
-
-  async function firstLoad() {
-    let user = {};
-    let cart = {};
-
-    if (token) {
-      user = await getUser(token);
-      if (user) {
-        cart = await getCart(token);
-      }
-      setUser(user);
-      setCart(cart);
-    }
-    initialLoad = false;
-  }
-
   useEffect(() => {
-    firstLoad();
+    document.title =
+      'Makes Scents: Candles and Home Fragrances - Matthew Pelnik, Data Analyst, Databricks and Spark';
   }, []);
 
+  useEffect(() => {
+    // Set once the token changes or the page closes, so a slow response can't
+    // bring back the previous user.
+    let ignore = false;
+
+    async function loadUserAndCart() {
+      setUser({});
+      setCart({});
+      setUserError('');
+      setLoading(Boolean(token));
+      if (!token) return;
+
+      const result = await usersMe(token);
+      if (ignore) return;
+
+      if (result?.success) {
+        const activeCart = await getCart(token);
+        if (ignore) return;
+        setUser(result.user);
+        setCart(activeCart);
+      } else {
+        setUserError(result?.message ?? 'Could not load your profile.');
+      }
+      setLoading(false);
+    }
+
+    void loadUserAndCart();
+    return () => {
+      ignore = true;
+    };
+  }, [token]);
+
+  const requireUser = (page) => (
+    <RequireUser token={token} user={user} loading={loading}>
+      {page}
+    </RequireUser>
+  );
+
   return (
-    <div id="main">
+    <div id="scentsMain">
       <Navbar
-        logUserOut={logUserOut}
+        logUserOut={logout}
         token={token}
         user={user}
         cartQuantities={cartQuantities}
       />
+      {userError ? (
+        <p className="error" role="alert">
+          {userError}
+        </p>
+      ) : null}
       <div id="page">
         <Routes>
           <Route
-            path="/loginregister"
-            element={
-              <LoginRegister
-                setToken={setToken}
-                setUser={setUser}
-                mainLogUserIn={mainLogUserIn}
-              />
-            }
+            path="loginregister"
+            element={<Navigate to="/login?next=/scents" replace />}
           />
-
           <Route
-            path="/cart"
+            path="cart"
             element={
               <Cart
                 token={token}
@@ -174,19 +142,7 @@ const Main = () => {
                 hasItems={hasItems}
                 cartQuantities={cartQuantities}
                 setCartQuantities={setCartQuantities}
-                initialLoad={initialLoad}
-              />
-            }
-          />
-          <Route
-            path="/checkout"
-            element={
-              <Checkout
-                token={token}
-                cart={cart}
-                setCart={setCart}
-                getCart={getCart}
-                initialLoad={initialLoad}
+                loading={loading}
               />
             }
           />
@@ -200,12 +156,11 @@ const Main = () => {
                 getCart={getCart}
                 user={user}
                 setSelectedProduct={setSelectedProduct}
-                setCategoryList={setCategoryList}
               />
             }
           />
           <Route
-            path="/products/:product_id"
+            path="products/:product_id"
             element={
               <SingleProduct
                 token={token}
@@ -216,73 +171,62 @@ const Main = () => {
             }
           />
           <Route
-            path="/products/new"
-            element={
-              <NewProduct
-                token={token}
-                user={user}
-                categoryList={categoryList}
-              />
-            }
+            path="products/new"
+            element={requireUser(<NewProduct token={token} user={user} />)}
           />
           <Route
-            path="/products/edit/:product_id"
-            element={
+            path="products/edit/:product_id"
+            element={requireUser(
               <EditProduct
                 token={token}
                 user={user}
                 selectedProduct={selectedProduct}
                 setSelectedProduct={setSelectedProduct}
               />
-            }
+            )}
           />
           <Route
-            path="/profile"
-            element={<UserProfile token={token} user={user} key={cart?.id} />}
+            path="profile"
+            element={requireUser(
+              <UserProfile token={token} user={user} key={cart.id} />
+            )}
           />
           <Route
-            path="/profile/edit-profile/:id"
-            element={
-              <EditProfile
-                user={user}
-                token={token}
-                getUser={getUser}
-                setUser={setUser}
-              />
-            }
+            path="profile/edit"
+            element={requireUser(
+              <EditProfile user={user} token={token} setUser={setUser} />
+            )}
           />
           <Route
-            path="/admin-users"
-            element={<AdminUsersPage token={token} />}
+            path="admin-users"
+            element={requireUser(<AdminUsersPage token={token} />)}
           />
           <Route
-            path="/admin-users/edit-user/:id"
-            element={<EditUser user={user} token={token} />}
+            path="admin-users/edit-user/:id"
+            element={requireUser(<EditUser token={token} />)}
           />
           <Route
-            path="/stripe-checkout"
-            element={
-              <StripeWrapper token={token}>
-                <StripeCheckout cart={cart} hasItems={hasItems} />
-              </StripeWrapper>
-            }
-          />
-          <Route
-            path="/checkout-confirm"
-            element={<CheckoutConfirmation token={token} />}
+            path="stripe-checkout"
+            element={requireUser(
+              hasItems ? (
+                <StripeWrapper token={token}>
+                  <StripeCheckout cart={cart} />
+                </StripeWrapper>
+              ) : (
+                <p>You need some items!</p>
+              )
+            )}
           />
           <Route
             path="stripe-payment-status"
-            element={
-              <StripeWrapper token={token}>
-                <PaymentStatus
-                  token={token}
-                  cart={cart}
-                  getCart={getCart}
-                  setCart={setCart}
-                />
-              </StripeWrapper>
-            }
+            element={requireUser(
+              <PaymentStatus
+                token={token}
+                cart={cart}
+                getCart={getCart}
+                setCart={setCart}
+              />
+            )}
           />
           <Route path="*" element={<NotFound />} />
         </Routes>
@@ -290,4 +234,4 @@ const Main = () => {
     </div>
   );
 };
-export default Main;
+export default ScentsMain;

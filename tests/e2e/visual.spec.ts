@@ -41,6 +41,8 @@ const SHOTS: Shot[] = [
   { name: 'fitness-routines', path: '/fitness', heading: 'Name: Chest Day' },
   { name: 'fitness-activities', path: '/fitness/activities' },
   { name: 'fitness-login', path: '/fitness/users/login', heading: 'Log in' },
+  { name: 'scents', path: '/scents', heading: 'Products' },
+  { name: 'scents-product', path: '/scents/products/1', heading: 'Blue Jasmine' },
   { name: 'stranger', path: '/stranger', heading: "Stranger's Things" },
   { name: 'legacy-zoo-clicker', path: '/portfolio/ZooClicker/index.html' },
   { name: 'legacy-deuces-wild', path: '/portfolio/DeucesWild/index.html' },

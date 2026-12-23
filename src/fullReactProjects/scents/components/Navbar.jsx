@@ -34,21 +34,21 @@ function Navbar({ logUserOut, token, user, cartQuantities }) {
             navigate(-1);
           }}
         />
-        <Link to='/' className='TitleLink'>
+        <Link to='/scents' className='TitleLink'>
           Makes Scents
         </Link>
       </div>
       <div className='sub-navbar' id='mid-navbar'>
-        <Link to='/' className='navLink'>
+        <Link to='/scents' className='navLink'>
           Store
         </Link>
         {token && (
-          <Link to='/profile' className='navLink'>
+          <Link to='/scents/profile' className='navLink'>
             Profile
           </Link>
         )}
         {user.is_admin && (
-          <Link to='/admin-users' className='navLink'>
+          <Link to='/scents/admin-users' className='navLink'>
             Admin
           </Link>
         )}
@@ -57,7 +57,14 @@ function Navbar({ logUserOut, token, user, cartQuantities }) {
         {token ? (
           <>
             <Tooltip title='Log Out'>
-              <LogoutIcon className='navbar-icon' onClick={logUserOut} />
+              <button
+                type='button'
+                className='navbar-action'
+                aria-label='Log Out'
+                onClick={logUserOut}
+              >
+                <LogoutIcon className='navbar-icon' />
+              </button>
             </Tooltip>
             <div id='shopping-cart-icon-container'>
               {cartAmount === 0 ? null : (
@@ -66,23 +73,17 @@ function Navbar({ logUserOut, token, user, cartQuantities }) {
                 </div>
               )}
               <Tooltip title='Cart'>
-                <ShoppingCartIcon
-                  className='navbar-icon'
-                  onClick={() => {
-                    navigate('/cart');
-                  }}
-                />
+                <Link to='/scents/cart' className='navbar-action' aria-label='Cart'>
+                  <ShoppingCartIcon className='navbar-icon' />
+                </Link>
               </Tooltip>
             </div>
           </>
         ) : (
           <Tooltip title='Log In'>
-            <LoginIcon
-              className='navbar-icon'
-              onClick={() => {
-                navigate('/loginregister');
-              }}
-            />
+            <Link to='/login?next=/scents' className='navbar-action' aria-label='Log In'>
+              <LoginIcon className='navbar-icon' />
+            </Link>
           </Tooltip>
         )}
       </div>

@@ -1,4 +1,4 @@
-const BASE_URL = 'https://pelnik.dev/api/scents';
+const BASE_URL = '/api/scents';
 
 export async function getAllProducts() {
   try {

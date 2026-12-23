@@ -1,21 +1,31 @@
 import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { editUserStatus } from '../../apiAdapters';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { editUserStatus } from '../../api-adapter';
 
-function EditProfile({ token }) {
-  const location = useLocation();
+// The user comes from the admin page's link, so it's missing on a direct visit.
+function EditUser({ token }) {
+  const { state: user } = useLocation();
+
+  return user ? (
+    <EditUserForm token={token} user={user} />
+  ) : (
+    <Navigate to="/scents/admin-users" replace />
+  );
+}
+
+function EditUserForm({ token, user }) {
   const navigate = useNavigate();
-  let [newIsActive, setNewIsActive] = useState(location.state.is_active);
-  let [newIsAdmin, setNewIsAdmin] = useState(location.state.is_admin);
+  const [newIsActive, setNewIsActive] = useState(user.is_active);
+  const [newIsAdmin, setNewIsAdmin] = useState(user.is_admin);
 
   async function changeUserStatus(id, is_active, is_admin) {
     try {
       await editUserStatus(id, token, is_active, is_admin);
       setNewIsActive(false);
       setNewIsAdmin(false);
-      navigate('/admin-users');
+      navigate('/scents/admin-users');
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
 
@@ -24,15 +34,15 @@ function EditProfile({ token }) {
       <h1 className="EditUserPageTitle">Edit User Status </h1>
       <div className="EditUserCard">
         <h2 className="EditUserInfo">
-          Name: <span className="Info">{location.state.name}</span>
+          Name: <span className="Info">{user.name}</span>
         </h2>
         <h3 className="EditUserInfo">
-          Username: <span className="Info">{location.state.username}</span>
+          Username: <span className="Info">{user.username}</span>
         </h3>
         <h3 className="EditUserInfo">
-          Email: <span className="Info">{location.state.email}</span>
+          Email: <span className="Info">{user.email}</span>
         </h3>
-        {location.state.is_admin ? (
+        {user.is_admin ? (
           <h3 className="EditUserInfo">
             Role: <span className="Info">Admin</span>
           </h3>
@@ -41,7 +51,7 @@ function EditProfile({ token }) {
             Role: <span className="Info">User</span>
           </h3>
         )}
-        {location.state.is_active ? (
+        {user.is_active ? (
           <h3 className="EditUserInfo">Active</h3>
         ) : (
           <h3 className="EditUserInfo">Inactive</h3>
@@ -51,7 +61,7 @@ function EditProfile({ token }) {
         className="defaultForm"
         onSubmit={(event) => {
           event.preventDefault();
-          changeUserStatus(location.state.id, newIsActive, newIsAdmin);
+          changeUserStatus(user.id, newIsActive, newIsAdmin);
         }}
       >
         <div className="checkboxes">
@@ -90,4 +100,4 @@ function EditProfile({ token }) {
   );
 }
 
-export default EditProfile;
+export default EditUser;

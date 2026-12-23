@@ -5,11 +5,11 @@ import {
   getAllCategories,
   addCartItem,
   updateCartQuantity,
-} from '../../apiAdapters';
+} from '../../api-adapter';
 import { productSizeLabels } from '../../utils';
+import { Spinner } from '..';
 
 import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
-import { Oval } from 'react-loader-spinner';
 
 function SingleProduct({ token, cart, setCart, getCart }) {
   const { product_id } = useParams();
@@ -30,7 +30,7 @@ function SingleProduct({ token, cart, setCart, getCart }) {
         return result;
       }
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
 
@@ -140,7 +140,7 @@ function SingleProduct({ token, cart, setCart, getCart }) {
         }
       }
     } catch (err) {
-      console.log(err);
+      console.error(err);
     }
   }
 
@@ -157,9 +157,13 @@ function SingleProduct({ token, cart, setCart, getCart }) {
 
   useEffect(() => {
     let active = true;
-    getSingleProduct(product_id).then((result) => {
+
+    async function loadProduct() {
+      const result = await getSingleProduct(product_id);
       if (active && result?.success) setProduct(result.product);
-    });
+    }
+
+    void loadProduct();
     return () => {
       active = false;
     };
@@ -169,7 +173,11 @@ function SingleProduct({ token, cart, setCart, getCart }) {
     <div id="single-product-page">
       <div id="single-product-top">
         <div id="single-left">
-          <img src={product.pic_url} id="single-product-pic" />
+          <img
+            src={product.pic_url}
+            id="single-product-pic"
+            alt={product.name}
+          />
         </div>
         <div id="single-right">
           <div id="single-top">
@@ -219,6 +227,7 @@ function SingleProduct({ token, cart, setCart, getCart }) {
                   <button
                     type="submit"
                     className="cart-button"
+                    disabled={!cart.items}
                     onClick={(evt) => {
                       handleCartInputSubmit(evt, product.id, product.inventory);
                     }}
@@ -239,19 +248,7 @@ function SingleProduct({ token, cart, setCart, getCart }) {
               ) : null}
               {cartStatus.cartLoading ? (
                 <div className="spinner-container">
-                  <Oval
-                    className="loading-spinner"
-                    height={'2em'}
-                    width={'2em'}
-                    color="#db7c5a"
-                    wrapperStyle={{}}
-                    wrapperClass=""
-                    visible={true}
-                    ariaLabel="oval-loading"
-                    secondaryColor="#db7c5a"
-                    strokeWidth={20}
-                    strokeWidthSecondary={20}
-                  />
+                  <Spinner size="2em" />
                 </div>
               ) : null}
             </div>

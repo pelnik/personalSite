@@ -2,15 +2,8 @@ import { test, expect } from '@playwright/test';
 
 // Behavior of server.js itself, checked over HTTP without a browser.
 test.describe('Express server', () => {
-  test('/scents redirects to the Netlify storefront', async ({ request }) => {
-    const response = await request.get('/scents', { maxRedirects: 0 });
-
-    expect(response.status()).toBe(302);
-    expect(response.headers().location).toBe('https://makes-scents-store.netlify.app/');
-  });
-
   test('deep links fall back to the SPA', async ({ request }) => {
-    for (const path of ['/juicebox/login', '/fitness/routines', '/stranger/login', '/nope']) {
+    for (const path of ['/juicebox/login', '/fitness/routines', '/stranger/login', '/scents', '/scents/cart', '/nope']) {
       const response = await request.get(path);
 
       expect(response.status(), path).toBe(200);

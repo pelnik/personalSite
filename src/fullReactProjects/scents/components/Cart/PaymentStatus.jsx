@@ -1,93 +1,84 @@
-import React, { useState, useEffect } from 'react';
-import { useStripe } from '@stripe/react-stripe-js';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { checkout } from '../../apiAdapters';
+import { checkout } from '../../api-adapter';
+import { getStripe } from '../../utils/stripe';
 
+// Stripe sends the shopper here after they pay. RequireUser has already loaded
+// the cart by the time this renders.
 const PaymentStatus = ({ token, cart, getCart, setCart }) => {
-  const stripe = useStripe();
   const [message, setMessage] = useState(null);
   const navigate = useNavigate();
-
-  const completedCartId = Number(
-    new URLSearchParams(window.location.search).get('cart-id')
-  );
+  const [searchParams] = useSearchParams();
+  // Completing the same cart twice fails, and StrictMode runs effects twice in
+  // development.
+  const started = useRef(false);
 
   useEffect(() => {
-    if (
-      !stripe ||
-      !cart?.id ||
-      !completedCartId ||
-      cart?.id !== completedCartId
-    ) {
-      return;
+    if (started.current) return;
+    started.current = true;
+
+    async function completeCart(status, successMessage) {
+      const response = await checkout(token, cart.id, status);
+      if (!response?.success) {
+        setMessage('Stripe updated, but not cart');
+        return;
+      }
+
+      const newCart = await getCart(token);
+      if (!newCart?.id) {
+        setMessage('Stripe and cart updated, but not browser. Please refresh.');
+        return;
+      }
+      setCart(newCart);
+      setMessage(successMessage);
     }
 
-    // set cart to new cart
-
-    const clientSecret = new URLSearchParams(window.location.search).get(
-      'payment_intent_client_secret'
-    );
-
-    // Retrieve the PaymentIntent
-    stripe.retrievePaymentIntent(clientSecret).then(({ paymentIntent }) => {
-      switch (paymentIntent.status) {
-        case 'succeeded':
-          const cartSuccessResponse = checkout(token, cart.id, 'Completed');
-          cartSuccessResponse
-            .then((response) => {
-              if (response.success) {
-                return getCart(token);
-              } else {
-                setMessage('Stripe updated, but not cart');
-              }
-            })
-            .then((response) => {
-              if (response) {
-                setCart(response);
-                setMessage(
-                  "You're gonna love these candles. You're checked out! Return to our homepage by hitting the button below."
-                );
-              } else {
-                setMessage(
-                  'Stripe and cart updated, but not browser. Please refresh.'
-                );
-              }
-            });
-
-          break;
-        case 'processing':
-          const cartProcessingResponse = checkout(token, cart.id, 'Processing');
-          cartProcessingResponse
-            .then((response) => {
-              if (response.success) {
-                return getCart(token);
-              } else {
-                setMessage('Stripe updated, but not cart');
-              }
-            })
-            .then((response) => {
-              if (response) {
-                setCart(response);
-                setMessage(
-                  "Payment processing. We'll update you when payment is received."
-                );
-              } else {
-                console.error('cart response', response);
-                setMessage('Stripe updated, but not cart');
-              }
-            });
-          break;
-
-        case 'requires_payment_method':
-          navigate('stripe-checkout');
-          break;
-        default:
-          setMessage('Something went wrong.');
-          break;
+    async function checkPayment() {
+      if (!cart.id) {
+        setMessage('Could not load your cart. Please refresh.');
+        return;
       }
-    });
-  }, [stripe, cart?.id]);
+      if (cart.id !== Number(searchParams.get('cart-id'))) {
+        setMessage(
+          'This order has already been placed. You can see it on your profile.'
+        );
+        return;
+      }
+
+      try {
+        const stripe = await getStripe();
+        const { paymentIntent } = await stripe.retrievePaymentIntent(
+          searchParams.get('payment_intent_client_secret')
+        );
+
+        switch (paymentIntent?.status) {
+          case 'succeeded':
+            await completeCart(
+              'Completed',
+              "You're gonna love these candles. You're checked out! Return to our homepage by hitting the button below."
+            );
+            break;
+          case 'processing':
+            await completeCart(
+              'Processing',
+              "Payment processing. We'll update you when payment is received."
+            );
+            break;
+          case 'requires_payment_method':
+            navigate('/scents/stripe-checkout', { replace: true });
+            break;
+          default:
+            setMessage('Something went wrong.');
+        }
+      } catch (error) {
+        console.error('error checking the payment', error);
+        setMessage('Something went wrong.');
+      }
+    }
+
+    void checkPayment();
+  }, [token, cart, getCart, setCart, navigate, searchParams]);
 
   return (
     <div id="confirmation-page">
@@ -96,7 +87,7 @@ const PaymentStatus = ({ token, cart, getCart, setCart }) => {
         <button
           className="cart-button"
           onClick={() => {
-            navigate('/cart');
+            navigate('/scents/cart');
           }}
         >
           Back to Cart
@@ -104,7 +95,7 @@ const PaymentStatus = ({ token, cart, getCart, setCart }) => {
         <button
           className="cart-button"
           onClick={() => {
-            navigate('/');
+            navigate('/scents');
           }}
         >
           Home

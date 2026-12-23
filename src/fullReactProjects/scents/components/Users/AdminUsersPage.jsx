@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
-import { getAllUsers } from '../../apiAdapters';
+import { getAllUsers } from '../../api-adapter';
 
 function AdminUsersPage({ token }) {
   const [users, setUsers] = useState([]);
@@ -15,7 +15,7 @@ function AdminUsersPage({ token }) {
         return result;
       }
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
 
@@ -23,7 +23,7 @@ function AdminUsersPage({ token }) {
     if (
       user.name.toLowerCase().includes(text) ||
       user.username.toLowerCase().includes(text) ||
-      user.email.toLowerCase().includes(text)
+      (user.email ?? '').toLowerCase().includes(text)
     ) {
       return true;
     } else {
@@ -84,7 +84,7 @@ function AdminUsersPage({ token }) {
                   ) : (
                     <h3 className="UserInfo">Inactive</h3>
                   )}
-                  <Link to={`edit-user/${user.id}`} state={user}>
+                  <Link to={`/scents/admin-users/edit-user/${user.id}`} state={user}>
                     <button className="Button">Edit User Status</button>
                   </Link>
                 </div>
