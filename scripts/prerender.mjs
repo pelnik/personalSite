@@ -134,7 +134,10 @@ async function main() {
 
   // Capture every page before writing any, while the preview server still
   // serves the empty shell for every route.
-  const server = await preview({ logLevel: 'warn', preview: { port: 4173 } });
+  // Port 0 lets the OS pick a free port, so builds in other checkouts (and
+  // anything else on 4173) can run at the same time. resolvedUrls reports the
+  // port actually used.
+  const server = await preview({ logLevel: 'warn', preview: { port: 0, host: '127.0.0.1' } });
   const browser = await chromium.launch();
   const pages = [];
   try {
