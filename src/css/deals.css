@@ -58,5 +58,6 @@
 .deal-error { color: #b42318; font-weight: 700; }
 
 @media (max-width: 600px) {
+  .site-full-window .site-content-parent:has(.deals-page) { padding-inline: 1rem; }
   .deals-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
