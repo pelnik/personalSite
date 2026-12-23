@@ -29,12 +29,14 @@ async function seed() {
   await ensureTestDatabases();
   const { endAllPools } = require('../../src/api/createPool');
   const { migrateAll } = require('../../src/api/migrations');
-  const { rebuildDB: rebuildAuth, getAccountByUsername } = require('../../src/api/auth/db');
+  const { rebuildDB: rebuildAuth, getAccountByUsername, createAccount, setAdmin } = require('../../src/api/auth/db');
   const juicebox = require('../../src/api/juicebox/db/seed');
   const fitness = require('../../src/api/fitness-tracker/db/seedData');
   const cw = require('../../src/api/cw/db');
   try {
     await rebuildAuth();
+    await createAccount({ username: 'e2e-admin', password: 'adminpass1' });
+    await setAdmin('e2e-admin', true);
     await cw.dropCwTables();
     await cw.createCwTables();
     await seedShowcase(cw, getAccountByUsername);

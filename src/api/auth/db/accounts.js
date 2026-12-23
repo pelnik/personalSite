@@ -71,7 +71,20 @@ async function changePassword(id, currentPassword, newPassword) {
   return updated;
 }
 
+async function listAccounts() {
+  const { rows } = await client.query(`SELECT ${ACCOUNT_COLUMNS}, created_at AS "createdAt" FROM accounts ORDER BY id`);
+  return rows;
+}
+
+async function signOutEverywhere(id) {
+  const { rows: [account] } = await client.query(
+    `UPDATE accounts SET token_version = token_version + 1 WHERE id = $1 RETURNING ${ACCOUNT_COLUMNS}`,
+    [id]
+  );
+  return account;
+}
+
 module.exports = {
   SESSION_COLUMNS, createAccount, authenticateAccount, getAccountById, getAccountByUsername,
-  setAdmin, publicAccount, changePassword,
+  setAdmin, publicAccount, changePassword, listAccounts, signOutEverywhere,
 };

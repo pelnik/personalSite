@@ -922,3 +922,52 @@
   background: #5f6f74;
   border-color: #5f6f74;
 }
+
+.site-full-window .admin-page,
+.site-full-window .admin-page section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.site-full-window .admin-table {
+  overflow-x: auto;
+}
+
+.site-full-window .admin-page table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.site-full-window .admin-page th,
+.site-full-window .admin-page td {
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--myDarkBlue);
+}
+
+.site-full-window .admin-page button {
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.site-full-window .admin-actions,
+.site-full-window .admin-reset-link > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.site-full-window .admin-reset-link {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--blue);
+}
+
+.site-full-window .admin-reset-link input {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 6px 8px;
+  font: inherit;
+}

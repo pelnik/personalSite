@@ -19,6 +19,7 @@ apiRouter.use((req, res, next) => {
 apiRouter.use(healthRouter);
 apiRouter.use(diagnosticsRouter);
 apiRouter.use('/auth', authRouter);
+apiRouter.use('/admin', require('./admin'));
 apiRouter.use('/cw', cwRouter);
 apiRouter.use('/juicebox', jbRouter);
 apiRouter.use('/fitness', fitnessRouter);

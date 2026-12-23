@@ -68,6 +68,12 @@ Before merging Part 1 of #81, create the `cw` database on the production Postgre
 
 Part 1 of #125 adds the auth migration `002-token-version`. The deploy applies it before starting the release. For existing local databases, use `npm run migrate` with local database URLs.
 
+Part 2 adds the auth migration `003-password-resets`. The deploy applies it before starting the release.
+
+If your account needs admin access, run `npm run auth:make-admin -- <username>` on the server.
+
+Find admin actions with `pm2 logs personalsite --lines 2000 --nostream | grep '"type":"admin"'`.
+
 Historical setup for Part 4 of #99. The CW baseline now adds `start_delay` when needed. This was the manual command:
 
 ```bash
