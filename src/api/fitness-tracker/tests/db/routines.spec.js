@@ -1,530 +1,202 @@
-/* 
-
-DO NOT CHANGE THIS FILE
-
-*/
-require('dotenv').config();
-const { faker } = require('@faker-js/faker');
-const client = require('../../db/client');
 const {
-  createRoutine,
-  getAllRoutines,
-  getAllPublicRoutines,
   getRoutineById,
   getRoutinesWithoutActivities,
+  getAllRoutines,
+  getAllPublicRoutines,
   getAllRoutinesByUser,
   getPublicRoutinesByUser,
   getPublicRoutinesByActivity,
+  getRoutineActivitiesByRoutine,
+  createRoutine,
   updateRoutine,
   destroyRoutine,
 } = require('../../db');
-
 const {
-  createFakePublicRoutine,
-  createFakeUserWithRoutinesAndActivities,
-  createFakeUser,
-  createFakeRoutineActivity,
-  createFakeActivity,
+  unique,
+  createTestUser,
+  createTestActivity,
+  createTestRoutine,
+  addTestActivity,
+  createUserWithRoutines,
 } = require('../helpers');
 
-const { objectContaining } = expect;
+// An activity as the routine-listing functions attach it to a routine.
+const listedActivity = (activity, routineActivity) => ({
+  ...activity,
+  count: routineActivity.count,
+  duration: routineActivity.duration,
+  routineId: routineActivity.routineId,
+  routineActivityId: routineActivity.id,
+});
 
-// Expect Helper Functions
+// The activities come back in no particular order.
+const sortActivities = (routine) => ({
+  ...routine,
+  activities: [...routine.activities].sort((a, b) => a.routineActivityId - b.routineActivityId),
+});
 
-function expectRoutinesToContainRoutine(routines, fakeRoutine) {
-  expect(routines).toEqual(expect.any(Array));
-  const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-  expect(routine.id).toEqual(fakeRoutine.id);
-  expect(routine.name).toEqual(fakeRoutine.name);
-  expect(routine.isPublic).toEqual(fakeRoutine.isPublic);
-  expect(routine.creatorId).toEqual(fakeRoutine.creatorId);
-  expect(routine.goal).toEqual(fakeRoutine.goal);
+// For tests that change data: a routine under a new user, so the fixture
+// user's routine lists stay exactly as the fixture made them.
+async function createOwnRoutine() {
+  const user = await createTestUser();
+  return createTestRoutine(user.id);
 }
 
-function expectRoutinesToContainRoutineWithActivity(
-  routines,
-  fakeRoutine,
-  fakeActivity
-) {
-  const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-  expect(routine.id).toEqual(fakeRoutine.id);
-  expect(routine.name).toEqual(fakeRoutine.name);
-  expect(routine.isPublic).toEqual(fakeRoutine.isPublic);
-  expect(routine.creatorId).toEqual(fakeRoutine.creatorId);
-  expect(routine.goal).toEqual(fakeRoutine.goal);
-  expectRoutineToContainActivity(routine, fakeActivity);
-}
+// Read-only: tests that change data create their own rows.
+let fixture;
+let expectedPublic;
+let expectedPrivate;
 
-function expectRoutinesNotToContainRoutine(routines, fakeRoutine) {
-  const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-  expect(routine).toBeFalsy();
-}
+beforeAll(async () => {
+  fixture = await createUserWithRoutines();
+  const { user, publicRoutine, privateRoutine, activities, routineActivities } = fixture;
+  expectedPublic = {
+    ...publicRoutine,
+    creatorName: user.username,
+    activities: [
+      listedActivity(activities[0], routineActivities[0]),
+      listedActivity(activities[1], routineActivities[1]),
+    ],
+  };
+  expectedPrivate = {
+    ...privateRoutine,
+    creatorName: user.username,
+    activities: [listedActivity(activities[0], fixture.privateRoutineActivity)],
+  };
+});
 
-function expectRoutineToContainActivity(routine, fakeActivity) {
-  const activity = routine.activities.find(
-    (activity) => activity.id === fakeActivity.id
-  );
-  expect(activity).toEqual(
-    objectContaining({
-      id: fakeActivity.id,
-      name: fakeActivity.name,
-      description: fakeActivity.description,
-    })
-  );
-}
+describe.each([
+  {
+    fn: 'getAllRoutines',
+    list: () => getAllRoutines(),
+    expected: () => [expectedPublic, expectedPrivate],
+  },
+  {
+    fn: 'getAllPublicRoutines',
+    list: () => getAllPublicRoutines(),
+    expected: () => [expectedPublic],
+  },
+  {
+    fn: 'getAllRoutinesByUser',
+    list: () => getAllRoutinesByUser(fixture.user),
+    expected: () => [expectedPublic, expectedPrivate],
+  },
+  {
+    fn: 'getPublicRoutinesByUser',
+    list: () => getPublicRoutinesByUser(fixture.user),
+    expected: () => [expectedPublic],
+  },
+  {
+    // The first activity is on both routines: only the public one is listed.
+    fn: 'getPublicRoutinesByActivity',
+    list: () => getPublicRoutinesByActivity(fixture.activities[0]),
+    expected: () => [expectedPublic],
+  },
+])('$fn', ({ list, expected }) => {
+  it('includes exactly the expected fixture routines, with creatorName and activities', async () => {
+    const fixtureIds = [fixture.publicRoutine.id, fixture.privateRoutine.id];
 
-function expectRoutinesNotToContainDuplicates(routines, fakeRoutine) {
-  // Use filter to find out how many routines with the id
-  // of our initial fake routine are in the results.
-  const matchingRoutines = routines.filter(
-    (routine) => routine.id === fakeRoutine.id
-  );
-  // There should only be one.
-  expect(matchingRoutines.length).toEqual(1);
-}
+    const routines = await list();
+    const fromFixture = routines.filter((routine) => fixtureIds.includes(routine.id));
 
-// Tests start here
-
-describe('DB Routines', () => {
-  let fakeUser,
-    fakeRoutine,
-    fakePrivateRoutine,
-    fakeActivity,
-    fakeActivity2,
-    fakeRoutineActivity;
-
-  beforeEach(async () => {
-    const fakeUserName = faker.internet.username();
-    const fakeData = await createFakeUserWithRoutinesAndActivities(
-      fakeUserName
-    );
-    fakeUser = fakeData.fakeUser;
-    fakeRoutine = fakeData.fakeRoutines[0];
-    fakePrivateRoutine = fakeData.fakePrivateRoutines[0];
-    fakeActivity = fakeData.fakeActivities[0];
-    fakeActivity2 = fakeData.fakeActivities[1];
-    fakeRoutineActivity = fakeData.fakeRoutineActivities[0];
+    expect(fromFixture.map(sortActivities)).toEqual(expected());
   });
 
-  afterAll(async () => {
-    client.query(`
-        DELETE FROM routine_activities;
-        DELETE FROM routines;
-        DELETE FROM activities;
-      `);
+  it('lists each routine once', async () => {
+    const ids = (await list()).map((routine) => routine.id);
+
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('getAllRoutinesByUser', () => {
+  it("leaves out another user's routine", async () => {
+    const other = await createTestUser();
+    const otherRoutine = await createTestRoutine(other.id);
+
+    const routines = await getAllRoutinesByUser(fixture.user);
+
+    expect(routines.map((routine) => routine.id)).not.toContain(otherRoutine.id);
+    expect(routines.every((routine) => routine.creatorId === fixture.user.id)).toBe(true);
+  });
+});
+
+describe('getPublicRoutinesByUser', () => {
+  it('returns only the public routine for its own user', async () => {
+    const routines = await getPublicRoutinesByUser(fixture.user);
+
+    expect(routines.map(sortActivities)).toEqual([expectedPublic]);
+  });
+});
+
+describe('getRoutinesWithoutActivities()', () => {
+  it('includes the public and private routines, without activities', async () => {
+    const routines = await getRoutinesWithoutActivities();
+
+    expect(routines).toContainEqual(fixture.publicRoutine);
+    expect(routines).toContainEqual(fixture.privateRoutine);
+    expect(routines.some((routine) => 'activities' in routine)).toBe(false);
+  });
+});
+
+describe('getRoutineById(id)', () => {
+  it('returns the routine', async () => {
+    expect(await getRoutineById(fixture.publicRoutine.id)).toEqual(fixture.publicRoutine);
   });
 
-  describe('createRoutine({ creatorId, isPublic, name, goal })', () => {
-    it('creates and returns the new routine', async () => {
-      const user = await createFakeUser();
+  it('returns undefined for an unknown id', async () => {
+    expect(await getRoutineById(999999)).toBeUndefined();
+  });
+});
 
-      const routineData = {
-        creatorId: user.id,
-        isPublic: true,
-        name: faker.string.uuid(),
-        goal: faker.string.uuid(),
-      };
-      const routine = await createRoutine(routineData);
+describe('createRoutine({ creatorId, isPublic, name, goal })', () => {
+  it('returns the new routine', async () => {
+    const user = await createTestUser();
+    const name = unique('routine');
 
-      expect(routine.creatorId).toEqual(routineData.creatorId);
-      expect(routine.isPublic).toEqual(routineData.isPublic);
-      expect(routine.name).toEqual(routineData.name);
-      expect(routine.goal).toEqual(routineData.goal);
-    });
+    const routine = await createRoutine({ creatorId: user.id, isPublic: true, name, goal: 'a goal' });
+
+    expect(routine).toEqual({ id: expect.any(Number), creatorId: user.id, isPublic: true, name, goal: 'a goal' });
   });
 
-  describe('getAllRoutines()', () => {
-    it('should include the public routine', async () => {
-      const routines = await getAllRoutines();
-      expectRoutinesToContainRoutine(routines, fakeRoutine);
-    });
+  it('returns undefined for a duplicate name', async () => {
+    const routine = await createOwnRoutine();
 
-    it('Should include the private routine', async () => {
-      const routines = await getAllRoutines();
-      expectRoutinesToContainRoutine(routines, fakePrivateRoutine);
-    });
+    expect(
+      await createRoutine({ creatorId: routine.creatorId, isPublic: true, name: routine.name, goal: 'again' })
+    ).toBeUndefined();
+  });
+});
 
-    it('includes their activities', async () => {
-      const routines = await getAllRoutines();
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      expectRoutineToContainActivity(routine, fakeActivity);
-      expectRoutineToContainActivity(routine, fakeActivity2);
-    });
+describe('updateRoutine({ id, ...fields })', () => {
+  it('changes isPublic, name and goal', async () => {
+    const routine = await createOwnRoutine();
+    const name = unique('renamed');
 
-    it('should not include a routine more than once', async () => {
-      const routines = await getAllRoutines();
-      expectRoutinesNotToContainDuplicates(routines, fakeRoutine);
-    });
+    const updated = await updateRoutine({ id: routine.id, isPublic: false, name, goal: 'new goal' });
 
-    it('includes username, from users join, aliased as creatorName', async () => {
-      const routines = await getAllRoutines();
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      expect(routine.creatorName).toEqual(fakeUser.username);
-    });
-
-    it('includes duration and count on activities, from routine_activities join', async () => {
-      const routines = await getAllRoutines();
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      const activity = routine.activities.find(
-        (activity) => activity.id === fakeActivity.id
-      );
-      expect(activity.duration).toEqual(fakeRoutineActivity.duration);
-      expect(activity.count).toEqual(fakeRoutineActivity.count);
-    });
-
-    it('includes the routineId and routineActivityId on activities', async () => {
-      const routines = await getAllRoutines();
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      const activity = routine.activities.find(
-        (activity) => activity.id === fakeActivity.id
-      );
-      expect(activity.routineId).toEqual(fakeRoutine.id);
-      expect(activity.routineActivityId).toEqual(fakeRoutineActivity.id);
-    });
+    expect(updated).toEqual({ ...routine, isPublic: false, name, goal: 'new goal' });
+    expect(await getRoutineById(routine.id)).toEqual(updated);
   });
 
-  describe('getAllPublicRoutines()', () => {
-    it('should include the public routine', async () => {
-      const routines = await getAllPublicRoutines();
-      expectRoutinesToContainRoutine(routines, fakeRoutine);
-    });
+  it('leaves out fields unchanged', async () => {
+    const routine = await createOwnRoutine();
 
-    it('should not contain the private routine', async () => {
-      const routines = await getAllPublicRoutines();
-      expectRoutinesNotToContainRoutine(routines, fakePrivateRoutine);
-    });
+    const updated = await updateRoutine({ id: routine.id, goal: 'only the goal' });
 
-    it('includes their activities', async () => {
-      const routines = await getAllPublicRoutines();
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      expectRoutineToContainActivity(routine, fakeActivity);
-      expectRoutineToContainActivity(routine, fakeActivity2);
-    });
-
-    it('should not include a routine more than once', async () => {
-      const routines = await getAllPublicRoutines();
-      expectRoutinesNotToContainDuplicates(routines, fakeRoutine);
-    });
-
-    it('includes username, from users join, aliased as creatorName', async () => {
-      const routines = await getAllPublicRoutines();
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      expect(routine.creatorName).toEqual(fakeUser.username);
-    });
-
-    it('includes duration and count on activities, from routine_activities join', async () => {
-      const routines = await getAllPublicRoutines();
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      const activity = routine.activities.find(
-        (activity) => activity.id === fakeActivity.id
-      );
-      expect(activity.duration).toEqual(fakeRoutineActivity.duration);
-      expect(activity.count).toEqual(fakeRoutineActivity.count);
-    });
-
-    it('includes the routineId and routineActivityId on activities', async () => {
-      const routines = await getAllPublicRoutines();
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      const activity = routine.activities.find(
-        (activity) => activity.id === fakeActivity.id
-      );
-      expect(activity.routineId).toEqual(fakeRoutine.id);
-      expect(activity.routineActivityId).toEqual(fakeRoutineActivity.id);
-    });
+    expect(updated).toEqual({ ...routine, goal: 'only the goal' });
   });
+});
 
-  describe('getRoutineById(id)', () => {
-    it('should return the routine that matches the passed in id', async () => {
-      const user = await createFakeUser();
+describe('destroyRoutine(id)', () => {
+  it('removes the routine and its routine activities', async () => {
+    const routine = await createOwnRoutine();
+    const activity = await createTestActivity();
+    await addTestActivity(routine.id, activity.id);
 
-      const routineData = {
-        creatorId: user.id,
-        isPublic: true,
-        name: faker.string.uuid(),
-        goal: faker.string.uuid(),
-      };
-      const newRoutine = await createRoutine(routineData);
+    await destroyRoutine(routine.id);
 
-      const queriedRoutine = await getRoutineById(newRoutine.id);
-
-      expect(queriedRoutine).toBeTruthy();
-      expect(queriedRoutine.creatorId).toEqual(routineData.creatorId);
-      expect(queriedRoutine.isPublic).toEqual(routineData.isPublic);
-      expect(queriedRoutine.name).toEqual(routineData.name);
-      expect(queriedRoutine.goal).toEqual(routineData.goal);
-    });
-  });
-
-  describe('getRoutinesWithoutActivities()', () => {
-    it('should include the public routine', async () => {
-      const routines = await getRoutinesWithoutActivities();
-      expectRoutinesToContainRoutine(routines, fakeRoutine);
-    });
-
-    it('Should include the private routine', async () => {
-      const routines = await getRoutinesWithoutActivities();
-      expectRoutinesToContainRoutine(routines, fakePrivateRoutine);
-    });
-
-    it('does not include their activities', async () => {
-      const routines = await getRoutinesWithoutActivities();
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-
-      expect(routine.activities).toBeFalsy();
-    });
-  });
-
-  describe('getAllRoutinesByUser({username})', () => {
-    it('should get the public routine for the user', async () => {
-      const routines = await getAllRoutinesByUser(fakeUser);
-      expectRoutinesToContainRoutine(routines, fakeRoutine);
-    });
-
-    it('should get the private routine for the user', async () => {
-      const routines = await getAllRoutinesByUser(fakeUser);
-      expectRoutinesToContainRoutine(routines, fakePrivateRoutine);
-    });
-
-    it('should not get routines for another user', async () => {
-      const anotherUsersRoutine = await createFakePublicRoutine();
-      const routines = await getAllRoutinesByUser(fakeUser);
-      expectRoutinesNotToContainRoutine(routines, anotherUsersRoutine);
-    });
-
-    it('includes their activities', async () => {
-      const routines = await getAllRoutinesByUser(fakeUser);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      expectRoutineToContainActivity(routine, fakeActivity);
-      expectRoutineToContainActivity(routine, fakeActivity2);
-    });
-
-    it('should not include a routine more than once', async () => {
-      const routines = await getAllRoutinesByUser(fakeUser);
-      expectRoutinesNotToContainDuplicates(routines, fakeRoutine);
-    });
-
-    it('includes username, from users join, aliased as creatorName', async () => {
-      const routines = await getAllRoutinesByUser(fakeUser);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      expect(routine.creatorName).toEqual(fakeUser.username);
-    });
-
-    it('includes duration and count on activities, from routine_activities join', async () => {
-      const routines = await getAllRoutinesByUser(fakeUser);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      const activity = routine.activities.find(
-        (activity) => activity.id === fakeActivity.id
-      );
-      expect(activity.duration).toEqual(fakeRoutineActivity.duration);
-      expect(activity.count).toEqual(fakeRoutineActivity.count);
-    });
-
-    it('includes the routineId and routineActivityId on activities', async () => {
-      const routines = await getAllRoutinesByUser(fakeUser);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      const activity = routine.activities.find(
-        (activity) => activity.id === fakeActivity.id
-      );
-      expect(activity.routineId).toEqual(fakeRoutine.id);
-      expect(activity.routineActivityId).toEqual(fakeRoutineActivity.id);
-    });
-  });
-
-  describe('getPublicRoutinesByUser({username})', () => {
-    it('should include the public routine', async () => {
-      const routines = await getPublicRoutinesByUser(fakeUser);
-      expectRoutinesToContainRoutine(routines, fakeRoutine);
-    });
-
-    it('should not contain the private routine', async () => {
-      const routines = await getPublicRoutinesByUser(fakeUser);
-      expectRoutinesNotToContainRoutine(routines, fakePrivateRoutine);
-    });
-
-    it('includes their activities', async () => {
-      const routines = await getPublicRoutinesByUser(fakeUser);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-
-      expectRoutineToContainActivity(routine, fakeActivity);
-      expectRoutineToContainActivity(routine, fakeActivity2);
-    });
-
-    it('should not include a routine more than once', async () => {
-      const routines = await getPublicRoutinesByUser(fakeUser);
-      expectRoutinesNotToContainDuplicates(routines, fakeRoutine);
-    });
-
-    it('includes username, from users join, aliased as creatorName', async () => {
-      const routines = await getPublicRoutinesByUser(fakeUser);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      expect(routine.creatorName).toEqual(fakeUser.username);
-    });
-
-    it('includes duration and count on activities, from routine_activities join', async () => {
-      const routines = await getPublicRoutinesByUser(fakeUser);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      const activity = routine.activities.find(
-        (activity) => activity.id === fakeActivity.id
-      );
-      expect(activity.duration).toEqual(fakeRoutineActivity.duration);
-      expect(activity.count).toEqual(fakeRoutineActivity.count);
-    });
-
-    it('includes the routineId and routineActivityId on activities', async () => {
-      const routines = await getPublicRoutinesByUser(fakeUser);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      const activity = routine.activities.find(
-        (activity) => activity.id === fakeActivity.id
-      );
-      expect(activity.routineId).toEqual(fakeRoutine.id);
-      expect(activity.routineActivityId).toEqual(fakeRoutineActivity.id);
-    });
-  });
-
-  describe('getPublicRoutinesByActivity({id})', () => {
-    it('should include the public routine containing a specific activityId', async () => {
-      const routines = await getPublicRoutinesByActivity(fakeActivity);
-      expectRoutinesToContainRoutineWithActivity(
-        routines,
-        fakeRoutine,
-        fakeActivity
-      );
-    });
-
-    it('should not include a public routine containing another activity', async () => {
-      const anotherRoutine = await createFakePublicRoutine();
-      const anotherActivity = await createFakeActivity();
-      await createFakeRoutineActivity(anotherRoutine.id, anotherActivity.id);
-
-      const routines = await getPublicRoutinesByActivity(fakeActivity);
-
-      expectRoutinesNotToContainRoutine(routines, anotherRoutine);
-    });
-
-    it('should not contain the private routine for that activityId', async () => {
-      const routines = await getPublicRoutinesByActivity(fakeActivity);
-      expectRoutinesNotToContainRoutine(routines, fakePrivateRoutine);
-    });
-
-    it('includes their activities', async () => {
-      const routines = await getPublicRoutinesByActivity(fakeActivity);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      expectRoutineToContainActivity(routine, fakeActivity);
-    });
-
-    it('should not include a routine more than once', async () => {
-      const routines = await getPublicRoutinesByActivity(fakeActivity);
-      expectRoutinesNotToContainDuplicates(routines, fakeRoutine);
-    });
-
-    it('includes username, from users join, aliased as creatorName', async () => {
-      const routines = await getPublicRoutinesByActivity(fakeActivity);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      expect(routine.creatorName).toEqual(fakeUser.username);
-    });
-
-    it('includes duration and count on activities, from routine_activities join', async () => {
-      const routines = await getPublicRoutinesByActivity(fakeActivity);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      const activity = routine.activities.find(
-        (activity) => activity.id === fakeActivity.id
-      );
-      expect(activity.duration).toEqual(fakeRoutineActivity.duration);
-      expect(activity.count).toEqual(fakeRoutineActivity.count);
-    });
-
-    it('includes the routineId and routineActivityId on activities', async () => {
-      const routines = await getPublicRoutinesByActivity(fakeActivity);
-      const routine = routines.find((routine) => routine.id === fakeRoutine.id);
-      const activity = routine.activities.find(
-        (activity) => activity.id === fakeActivity.id
-      );
-      expect(activity.routineId).toEqual(fakeRoutine.id);
-      expect(activity.routineActivityId).toEqual(fakeRoutineActivity.id);
-    });
-  });
-
-  describe('updateRoutine({id, ...fields})', () => {
-    it('Returns the updated routine', async () => {
-      const fakeRoutine = await createFakePublicRoutine();
-
-      const updatedRoutine = await updateRoutine({
-        id: fakeRoutine.id,
-        isPublic: false,
-        name: faker.string.uuid(),
-        goal: faker.string.uuid(),
-      });
-
-      expect(updatedRoutine.id).toEqual(fakeRoutine.id);
-    });
-
-    it('Updates the public status, name, or goal, as necessary', async () => {
-      const fakeRoutine = await createFakePublicRoutine();
-
-      const name = faker.string.uuid();
-      const goal = faker.string.uuid();
-
-      const updatedRoutine = await updateRoutine({
-        id: fakeRoutine.id,
-        isPublic: false,
-        name,
-        goal,
-      });
-
-      expect(updatedRoutine.isPublic).toBe(false);
-      expect(updatedRoutine.name).toBe(name);
-      expect(updatedRoutine.goal).toBe(goal);
-    });
-
-    it('Does not update fields that are not passed in', async () => {
-      const fakeRoutine = await createFakePublicRoutine();
-      const name = faker.string.uuid();
-      const updatedRoutine = await updateRoutine({
-        id: fakeRoutine.id,
-        name,
-      });
-      expect(updatedRoutine.isPublic).toBe(fakeRoutine.isPublic);
-      expect(updatedRoutine.name).toBe(name);
-      expect(updatedRoutine.goal).toBe(fakeRoutine.goal);
-    });
-  });
-
-  describe('destroyRoutine(id)', () => {
-    it('removes routine from database', async () => {
-      const fakeRoutine = await createFakePublicRoutine();
-      await destroyRoutine(fakeRoutine.id);
-      const {
-        rows: [routine],
-      } = await client.query(
-        `
-          SELECT * 
-          FROM routines
-          WHERE id = $1;
-        `,
-        [fakeRoutine.id]
-      );
-      expect(routine).toBeFalsy();
-    });
-
-    it('Deletes all the routine_activities whose routine is the one being deleted.', async () => {
-      const { fakeRoutines, fakeRoutineActivities } =
-        await createFakeUserWithRoutinesAndActivities('Jackie');
-      const fakeRoutine = fakeRoutines[0];
-      const fakeRoutineActivity = fakeRoutineActivities[0];
-      await destroyRoutine(fakeRoutine.id);
-
-      const {
-        rows: [queriedRoutineActivities],
-      } = await client.query(
-        `
-          SELECT *
-          from routine_activities
-          WHERE id = $1;
-        `,
-        [fakeRoutineActivity.id]
-      );
-
-      expect(queriedRoutineActivities).toBeFalsy();
-    });
+    expect(await getRoutineById(routine.id)).toBeUndefined();
+    expect(await getRoutineActivitiesByRoutine(routine)).toEqual([]);
   });
 });

@@ -72,7 +72,18 @@ describe('/api/fitness/routines', () => {
       const publicRoutinesFromDB = await getAllPublicRoutines();
 
       const res = await request(app).get('/api/fitness/routines');
-      expect(res.body).toEqual(publicRoutinesFromDB);
+      // Other files create routines and add activities to them in parallel,
+      // so compare only routines nothing else changes: the seeded ones and
+      // this file's own. Part 2 of #73 rewrites this test.
+      const stable = (routines) =>
+        routines.filter(
+          (routine) =>
+            routine.creatorId === primaryUser.id ||
+            ['albert', 'sandra', 'glamgal'].includes(routine.creatorName)
+        );
+      expect(stable(res.body)).toEqual(stable(publicRoutinesFromDB));
+      expect(stable(res.body).length).toBeGreaterThan(0);
+      expect(res.body.every((routine) => routine.isPublic)).toBe(true);
     });
 
     it('returns an array, not an error object', async () => {

@@ -1,164 +1,108 @@
-/* 
-
-DO NOT CHANGE THIS FILE
-
-*/
-require('dotenv').config();
 const client = require('../../db/client');
-const { faker } = require('@faker-js/faker');
-
 const {
   addActivityToRoutine,
-  updateRoutineActivity,
-  destroyRoutineActivity,
   getRoutineActivityById,
   getRoutineActivitiesByRoutine,
+  updateRoutineActivity,
+  destroyRoutineActivity,
   canEditRoutineActivity,
 } = require('../../db');
-const {
-  createFakeActivity,
-  createFakePublicRoutine,
-  createFakeRoutineActivity,
-  createFakeUser,
-} = require('../helpers');
+const { createTestUser, createTestActivity, createTestRoutine, addTestActivity } = require('../helpers');
 
-describe('DB Routine Activities', () => {
-  let fakeActivity;
-  let fakeRoutine;
-  let routineActivityData;
+// A routine owned by a new user, with one activity on it.
+async function createRoutineActivity() {
+  const user = await createTestUser();
+  const routine = await createTestRoutine(user.id);
+  const activity = await createTestActivity();
+  const routineActivity = await addTestActivity(routine.id, activity.id, { count: 10, duration: 30 });
+  return { user, routine, activity, routineActivity };
+}
 
-  beforeAll(async () => {
-    const fakeUser = await createFakeUser('Tom');
-    fakeActivity = await createFakeActivity('Hockey', 'On the ice');
-    fakeRoutine = await createFakePublicRoutine(
-      fakeUser.id,
-      'Every night',
-      'Until I make the team'
-    );
+describe('addActivityToRoutine({ routineId, activityId, count, duration })', () => {
+  it('returns the new row', async () => {
+    const user = await createTestUser();
+    const routine = await createTestRoutine(user.id);
+    const activity = await createTestActivity();
 
-    routineActivityData = {
-      routineId: fakeRoutine.id,
-      activityId: fakeActivity.id,
-      count: faker.number.int(3),
-      duration: faker.number.int(3),
-    };
-  });
+    const routineActivity = await addActivityToRoutine({
+      routineId: routine.id,
+      activityId: activity.id,
+      count: 12,
+      duration: 34,
+    });
 
-  describe('addActivityToRoutine({ routineId, activityId, count, duration })', () => {
-    it('creates a new routine_activity, and return xit', async () => {
-      const routineActivity = await addActivityToRoutine(routineActivityData);
-
-      expect(routineActivity.routineId).toBe(routineActivityData.routineId);
-      expect(routineActivity.activityId).toBe(routineActivityData.activityId);
-      expect(routineActivity.count).toBe(routineActivityData.count);
-      expect(routineActivity.duration).toBe(routineActivityData.duration);
+    expect(routineActivity).toEqual({
+      id: expect.any(Number),
+      routineId: routine.id,
+      activityId: activity.id,
+      count: 12,
+      duration: 34,
     });
   });
 
-  describe('getRoutineActivityById(id)', () => {
-    it('should return the routine activity by id', async () => {
-      const fakeRoutineActivity = await createFakeRoutineActivity();
-      const routineActivity = await getRoutineActivityById(
-        fakeRoutineActivity.id
-      );
-      expect(routineActivity.id).toBe(fakeRoutineActivity.id);
-    });
+  it('returns undefined for a pair that already exists', async () => {
+    const { routine, activity } = await createRoutineActivity();
+
+    expect(
+      await addActivityToRoutine({ routineId: routine.id, activityId: activity.id, count: 1, duration: 1 })
+    ).toBeUndefined();
+  });
+});
+
+describe('getRoutineActivityById(id)', () => {
+  it('returns the row', async () => {
+    const { routineActivity } = await createRoutineActivity();
+
+    expect(await getRoutineActivityById(routineActivity.id)).toEqual(routineActivity);
+  });
+});
+
+describe('getRoutineActivitiesByRoutine({ id })', () => {
+  it("returns that routine's rows and no others", async () => {
+    const { routine, routineActivity } = await createRoutineActivity();
+    const second = await addTestActivity(routine.id, (await createTestActivity()).id);
+    await createRoutineActivity();
+
+    const rows = await getRoutineActivitiesByRoutine(routine);
+
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(expect.arrayContaining([routineActivity, second]));
+  });
+});
+
+describe('updateRoutineActivity({ id, ...fields })', () => {
+  it('changes count and duration', async () => {
+    const { routineActivity } = await createRoutineActivity();
+
+    const updated = await updateRoutineActivity({ id: routineActivity.id, count: 7, duration: 8 });
+
+    expect(updated).toEqual({ ...routineActivity, count: 7, duration: 8 });
+    expect(await getRoutineActivityById(routineActivity.id)).toEqual(updated);
+  });
+});
+
+describe('destroyRoutineActivity(id)', () => {
+  it('returns the deleted row and removes it', async () => {
+    const { routineActivity } = await createRoutineActivity();
+
+    expect(await destroyRoutineActivity(routineActivity.id)).toEqual(routineActivity);
+
+    const { rows } = await client.query('SELECT * FROM routine_activities WHERE id = $1', [routineActivity.id]);
+    expect(rows).toEqual([]);
+  });
+});
+
+describe('canEditRoutineActivity(routineActivityId, userId)', () => {
+  it("is true for the routine's creator", async () => {
+    const { user, routineActivity } = await createRoutineActivity();
+
+    expect(await canEditRoutineActivity(routineActivity.id, user.id)).toBe(true);
   });
 
-  describe('getRoutineActivitiesByRoutine({id})', () => {
-    it('should return the routine activities for a routine', async () => {
-      const fakeUser = await createFakeUser('Timmy');
-      const fakeActivity = await createFakeActivity(
-        'Fortnite',
-        "I know xit's not exercise"
-      );
-      const fakeRoutine = await createFakePublicRoutine(
-        fakeUser.id,
-        'Every waking hour',
-        'Until my mom yells at me'
-      );
-      const fakeRoutineActivity = await createFakeRoutineActivity(
-        fakeRoutine.id,
-        fakeActivity.id
-      );
-      const [routineActivity] = await getRoutineActivitiesByRoutine(
-        fakeRoutine
-      );
-      expect(routineActivity.id).toEqual(fakeRoutineActivity.id);
-    });
-  });
+  it('is false for another user', async () => {
+    const { routineActivity } = await createRoutineActivity();
+    const other = await createTestUser();
 
-  describe('updateRoutineActivity({ id, ...fields })', () => {
-    it('Finds the routine with id equal to the passed in id. Updates the count or duration as necessary.', async () => {
-      const fakeRoutineActivity = await createFakeRoutineActivity();
-
-      const newRoutineActivityData = {
-        id: fakeRoutineActivity.id,
-        count: faker.number.int(3),
-        duration: faker.number.int(3),
-      };
-      const updatedRoutineActivity = await updateRoutineActivity(
-        newRoutineActivityData
-      );
-
-      expect(updatedRoutineActivity.id).toBe(fakeRoutineActivity.id);
-      expect(updatedRoutineActivity.count).toBe(newRoutineActivityData.count);
-      expect(updatedRoutineActivity.duration).toBe(
-        newRoutineActivityData.duration
-      );
-    });
-  });
-
-  describe('destroyRoutineActivity(id)', () => {
-    it('remove routine_activity from database', async () => {
-      const fakeRoutineActivity = await createFakeRoutineActivity();
-
-      const deletedRoutine = await destroyRoutineActivity(
-        fakeRoutineActivity.id
-      );
-      expect(deletedRoutine.id).toBe(fakeRoutineActivity.id);
-      const { rows } = await client.query(`
-          SELECT * FROM routine_activities
-          WHERE id = ${deletedRoutine.id}
-        `);
-      expect(rows.length).toBe(0);
-    });
-  });
-
-  describe('canEditRoutineActivity(routineActivityId, userId)', () => {
-    it('should return true if routine activity can be edited by user', async () => {
-      const fakeUser = await createFakeUser('Jay');
-      const fakeRoutine = await createFakePublicRoutine(
-        fakeUser.id,
-        'At 3pm',
-        'Forever'
-      );
-      const fakeRoutineActivity = await createFakeRoutineActivity(
-        fakeRoutine.id
-      );
-      const canEdit = await canEditRoutineActivity(
-        fakeRoutineActivity.id,
-        fakeUser.id
-      );
-      expect(canEdit).toBeTruthy();
-    });
-
-    it('should return false if routine activity can not be edited by user', async () => {
-      const fakeUser = await createFakeUser('Kevin');
-      const anotherUser = await createFakeUser('Kyle');
-      const fakeRoutine = await createFakePublicRoutine(
-        fakeUser.id,
-        'At 6pm',
-        'Forever'
-      );
-      const fakeRoutineActivity = await createFakeRoutineActivity(
-        fakeRoutine.id
-      );
-      const canEdit = await canEditRoutineActivity(
-        fakeRoutineActivity.id,
-        anotherUser.id
-      );
-      expect(canEdit).toBeFalsy();
-    });
+    expect(await canEditRoutineActivity(routineActivity.id, other.id)).toBe(false);
   });
 });

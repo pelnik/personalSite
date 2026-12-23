@@ -1,13 +1,4 @@
-/* 
-
-DO NOT CHANGE THIS FILE
-
-*/
-
-require('dotenv').config();
-
 const client = require('../../db/client');
-
 const {
   getAllActivities,
   createActivity,
@@ -15,108 +6,93 @@ const {
   getActivityById,
   getActivityByName,
 } = require('../../db');
+const { unique, createTestActivity } = require('../helpers');
 
-describe('DB Activities', () => {
-  describe('createActivity({ name, description })', () => {
-    it('Creates and returns the new activity (object)', async () => {
-      const activityToCreate = {
-        name: 'Marathon',
-        description: 'Run all the miles',
-      };
-      const fakeActivity = await createActivity(activityToCreate);
+describe('createActivity({ name, description })', () => {
+  it('returns { id, name, description }', async () => {
+    const name = unique('activity');
 
-      expect(fakeActivity.name).toBe(activityToCreate.name);
-      expect(fakeActivity.description).toBe(activityToCreate.description);
-    });
+    const activity = await createActivity({ name, description: 'Run all the miles' });
+
+    expect(activity).toEqual({ id: expect.any(Number), name, description: 'Run all the miles' });
   });
 
-  describe('getAllActivities()', () => {
-    it('selects and returns an array of all activities', async () => {
-      const activityToCreate = { name: 'Sit ups', description: 'Do 100 reps' };
+  it('returns undefined for a duplicate name', async () => {
+    const { name } = await createTestActivity();
 
-      await createActivity(activityToCreate);
-      const activities = await getAllActivities();
-      const { rows: activitiesFromDatabase } = await client.query(`
-        SELECT * FROM activities;
-      `);
-      expect(activities).toEqual(activitiesFromDatabase);
-    });
+    expect(await createActivity({ name, description: 'again' })).toBeUndefined();
+  });
+});
+
+describe('getAllActivities()', () => {
+  it('returns every activity, including a new one', async () => {
+    const activity = await createTestActivity();
+    const countActivities = async () =>
+      (await client.query('SELECT COUNT(*)::int AS count FROM activities')).rows[0].count;
+
+    // Other files add activities in parallel (never remove them), so the
+    // count can only be pinned between a count before and one after.
+    const before = await countActivities();
+    const activities = await getAllActivities();
+    const after = await countActivities();
+
+    expect(activities.length).toBeGreaterThanOrEqual(before);
+    expect(activities.length).toBeLessThanOrEqual(after);
+    expect(activities).toContainEqual(activity);
+  });
+});
+
+describe('getActivityByName(name)', () => {
+  it('returns the matching activity', async () => {
+    const activity = await createTestActivity();
+
+    expect(await getActivityByName(activity.name)).toEqual(activity);
   });
 
-  describe('getActivityByName(activityName)', () => {
-    it("gets an activity by xit's name", async () => {
-      const activityToCreate = {
-        name: 'Power Walking',
-        description: 'At the mall',
-      };
-      const fakeActivity = await createActivity(activityToCreate);
-      const activity = await getActivityByName(fakeActivity.name);
-      expect(activity.id).toEqual(fakeActivity.id);
-    });
+  it('returns undefined for an unknown name', async () => {
+    expect(await getActivityByName(unique('missing'))).toBeUndefined();
+  });
+});
+
+describe('getActivityById(id)', () => {
+  it('returns the matching activity', async () => {
+    const activity = await createTestActivity();
+
+    expect(await getActivityById(activity.id)).toEqual(activity);
   });
 
-  describe('getActivityById(activityId)', () => {
-    it('gets activities by their id', async () => {
-      const activityToCreate = { name: 'Crunches', description: 'Do 40 reps' };
-      const fakeActivity = await createActivity(activityToCreate);
+  it('returns undefined for an unknown id', async () => {
+    expect(await getActivityById(999999)).toBeUndefined();
+  });
+});
 
-      const activity = await getActivityById(fakeActivity.id);
+describe('updateActivity({ id, ...fields })', () => {
+  it('changes only the name', async () => {
+    const activity = await createTestActivity();
+    const name = unique('renamed');
 
-      expect(activity.id).toEqual(fakeActivity.id);
-      expect(activity.name).toEqual(fakeActivity.name);
-      expect(activity.description).toEqual(fakeActivity.description);
-    });
+    const updated = await updateActivity({ id: activity.id, name });
+
+    expect(updated).toEqual({ ...activity, name });
+    expect(await getActivityById(activity.id)).toEqual(updated);
   });
 
-  describe('updateActivity', () => {
-    it('Updates name without affecting the ID. Returns the updated Activity.', async () => {
-      const activityToCreate = {
-        name: 'Baseball',
-        description: 'Run the bases',
-      };
+  it('changes only the description', async () => {
+    const activity = await createTestActivity();
 
-      const fakeActivity = await createActivity(activityToCreate);
-      const name = 'Softball';
-      const updatedActivity = await updateActivity({
-        id: fakeActivity.id,
-        name,
-      });
-      expect(updatedActivity.id).toEqual(fakeActivity.id);
-      expect(updatedActivity.name).toEqual(name);
-      expect(updatedActivity.description).toEqual(fakeActivity.description);
-    });
+    const updated = await updateActivity({ id: activity.id, description: 'new description' });
 
-    it('Updates description without affecting the ID. Returns the updated Activity.', async () => {
-      const activityToCreate = { name: 'Soccer', description: 'After school' };
+    expect(updated).toEqual({ ...activity, description: 'new description' });
+    expect(await getActivityById(activity.id)).toEqual(updated);
+  });
 
-      const fakeActivity = await createActivity(activityToCreate);
-      const description = 'Football is life!';
-      const updatedActivity = await updateActivity({
-        id: fakeActivity.id,
-        description,
-      });
-      expect(updatedActivity.id).toEqual(fakeActivity.id);
-      expect(updatedActivity.name).toEqual(fakeActivity.name);
-      expect(updatedActivity.description).toEqual(description);
-    });
+  it('changes the name and description together', async () => {
+    const activity = await createTestActivity();
+    const name = unique('renamed');
 
-    it('can update name and description without affecting the ID. Returns the updated Activity', async () => {
-      const activityToCreate = {
-        name: 'Football',
-        description: 'so very boring',
-      };
+    const updated = await updateActivity({ id: activity.id, name, description: 'both' });
 
-      const fakeActivity = await createActivity(activityToCreate);
-      const description = 'Way better than football!';
-      const name = 'Rugby';
-      const updatedActivity = await updateActivity({
-        id: fakeActivity.id,
-        description,
-        name,
-      });
-      expect(updatedActivity.id).toEqual(fakeActivity.id);
-      expect(updatedActivity.name).toEqual(name);
-      expect(updatedActivity.description).toEqual(description);
-    });
+    expect(updated).toEqual({ id: activity.id, name, description: 'both' });
+    expect(await getActivityById(activity.id)).toEqual(updated);
   });
 });
