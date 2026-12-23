@@ -1,7 +1,13 @@
 // The /api router mounted the same way server.js mounts it, without the
-// static file serving or listening on a port. Used with supertest.
+// static file serving. Used with supertest: request(app).
+//
+// It exports an http.Server that listens on 127.0.0.1 while the requiring
+// test file runs, not the Express app, so supertest can't send a request to
+// another process (see loopback.js). Require it when the test file loads,
+// not inside a test.
 const express = require('express');
 const apiRouter = require('../../src/api');
+const { serveDuringFile } = require('./loopback');
 
 const app = express();
 app.use('/api', apiRouter);
@@ -9,10 +15,13 @@ app.use('/api', apiRouter);
 // The /api router answers every error itself, so this only runs if a handler
 // tried to respond again after a response was already sent (e.g. calling
 // next() after next(error)). Tests assert that it never collects anything.
-app.lateErrors = [];
+const lateErrors = [];
 app.use((error, req, res, next) => {
-  app.lateErrors.push(`${req.method} ${req.originalUrl}: ${error.message}`);
+  lateErrors.push(`${req.method} ${req.originalUrl}: ${error.message}`);
   next(error);
 });
 
-module.exports = app;
+const server = serveDuringFile(app);
+server.lateErrors = lateErrors;
+
+module.exports = server;

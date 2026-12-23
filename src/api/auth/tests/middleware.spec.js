@@ -5,6 +5,7 @@ const { api, auth } = require('./helpers');
 const { getAccountByUsername, setAdmin } = require('../db');
 const { signToken, ISSUER } = require('../tokens');
 const { authenticate, requireAdmin } = require('../middleware');
+const { serve, close } = require('../../../../tests/support/loopback');
 
 test('Authorization requires Bearer', async () => {
   const { status, body } = await api().get('/api/auth/me').set('Authorization', 'token');
@@ -37,13 +38,15 @@ test('requireAdmin checks site admin status', async () => {
   app.get('/admin', requireAdmin, (req, res) => res.send({ username: req.account.username }));
   app.use((error, req, res, next) => res.status(400).send({ name: error.name, message: error.message }));
   const token = signToken(account);
+  const server = await serve(app);
   try {
     await setAdmin('albert', false);
-    expect((await request(app).get('/admin').set(auth(token))).body.name).toBe('MissingAdminUserError');
+    expect((await request(server).get('/admin').set(auth(token))).body.name).toBe('MissingAdminUserError');
     await setAdmin('albert', true);
-    expect((await request(app).get('/admin').set(auth(token))).body).toEqual({ username: 'albert' });
+    expect((await request(server).get('/admin').set(auth(token))).body).toEqual({ username: 'albert' });
   } finally {
     await setAdmin('albert', false);
+    await close(server);
   }
 });
 
