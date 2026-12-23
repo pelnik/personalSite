@@ -13,6 +13,20 @@ function isTime(value) {
 const isWhole = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const isId = (value) => isWhole(value, 1, MAX_ID);
 
+// Names like "America/Chicago" only: Postgres reads an offset such as "+05:00"
+// the other way around.
+function isTimeZone(value) {
+  if (typeof value !== 'string' || !/^[A-Za-z]/.test(value)) return false;
+  try {
+    return Boolean(new Intl.DateTimeFormat('en', { timeZone: value }));
+  } catch {
+    return false;
+  }
+}
+
+const isDay = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+
 // Reads a whole number from the query string, where every value is text.
 function queryInteger(query, name, { min, max, fallback }) {
   const value = query[name];
@@ -22,4 +36,4 @@ function queryInteger(query, name, { min, max, fallback }) {
   return number;
 }
 
-module.exports = { MAX_ID, MAX_CENTS, isPlainObject, isTime, isWhole, isId, queryInteger };
+module.exports = { MAX_ID, MAX_CENTS, isPlainObject, isTime, isWhole, isId, isTimeZone, isDay, queryInteger };
