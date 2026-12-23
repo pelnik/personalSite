@@ -1,4 +1,5 @@
 const client = require('./client');
+const { updateRow } = require('./updateRow');
 
 // Work on addActivityToRoutine THIRD, then work on routines.js
 
@@ -76,24 +77,8 @@ async function getRoutineActivitiesByRoutine({ id }) {
 // You should be able to update the count, or the duration, or count & duration.
 // return the updated routine_activity
 async function updateRoutineActivity({ id, ...fields }) {
-  const setString = Object.keys(fields)
-    .map((key, index) => `"${key}" = $${index + 1}`)
-    .join(', ');
-
   try {
-    const {
-      rows: [routine_activity],
-    } = await client.query(
-      `
-      UPDATE routine_activities
-      SET ${setString}
-      WHERE id = $${Object.keys(fields).length + 1}
-      RETURNING *;
-    `,
-      [...Object.values(fields), id]
-    );
-
-    return routine_activity;
+    return await updateRow(client, 'routine_activities', id, fields);
   } catch (error) {
     console.error('error updating routine activity', error);
     throw error;

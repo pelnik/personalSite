@@ -1,4 +1,5 @@
 const client = require('./client');
+const { updateRow } = require('./updateRow');
 
 // Work on this file SECOND
 
@@ -90,27 +91,9 @@ async function getActivityById(id) {
 // The id should not be changed
 // You should be able to update the name, or the description, or name & description.
 // return the updated activity
-async function updateActivity(fields = {}) {
-  const id = fields.id;
-  delete fields.id;
-  const setString = Object.keys(fields)
-    .map((key, index) => `"${key}" = $${index + 1}`)
-    .join(', ');
-
+async function updateActivity({ id, ...fields } = {}) {
   try {
-    const {
-      rows: [activities],
-    } = await client.query(
-      `
-    UPDATE activities
-    SET ${setString}
-    WHERE id = $${Object.keys(fields).length + 1}
-    RETURNING *;
-    `,
-      [...Object.values(fields), id]
-    );
-
-    return activities;
+    return await updateRow(client, 'activities', id, fields);
   } catch (error) {
     console.error('error updating activities', error);
     throw error;

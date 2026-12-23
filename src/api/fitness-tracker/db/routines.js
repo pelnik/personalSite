@@ -1,5 +1,6 @@
 const { attachActivitiesToRoutines } = require('./activities');
 const client = require('./client');
+const { updateRow } = require('./updateRow');
 
 // *** addActivityToRoutine() from routine_activities.js needs
 // to be completed before you can pass the tests in this file.
@@ -179,27 +180,9 @@ async function getPublicRoutinesByActivity({ id }) {
 // The id should not be changed
 // You should be able to update the name, or the goal, or the isPublic status, or any combination of these three.
 // return the updated routine
-async function updateRoutine(fields = {}) {
-  const id = fields.id;
-  delete fields.id;
-  const setString = Object.keys(fields)
-    .map((key, index) => `"${key}" = $${index + 1}`)
-    .join(', ');
-
+async function updateRoutine({ id, ...fields } = {}) {
   try {
-    const {
-      rows: [routine],
-    } = await client.query(
-      `
-      UPDATE routines
-      SET ${setString}
-      WHERE id = $${Object.keys(fields).length + 1}
-      RETURNING *;
-      `,
-      [...Object.values(fields), id]
-    );
-
-    return routine;
+    return await updateRow(client, 'routines', id, fields);
   } catch (error) {
     console.error('error updating routine', error);
     throw error;
