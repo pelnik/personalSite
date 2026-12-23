@@ -128,7 +128,7 @@ async function canEditRoutineActivity(routineActivityId, userId) {
       [routineActivityId]
     );
 
-    return routine_activity.creatorId === userId;
+    return routine_activity?.creatorId === userId;
   } catch (error) {
     console.error('Error checking routine activity creator', error);
     throw error;

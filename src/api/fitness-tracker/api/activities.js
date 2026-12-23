@@ -7,8 +7,19 @@ const {
   updateActivity,
   getActivityByName,
 } = require('../db');
-const { requireUser } = require('./utils.js');
+const { requireUser, parseRowId } = require('./utils.js');
 const activitiesRouter = express.Router();
+
+activitiesRouter.param('activityId', (req, res, next, value) => {
+  if (parseRowId(value) === null) {
+    next({
+      name: 'ActivityNotExist',
+      message: "Activity doesn't exist",
+    });
+  } else {
+    next();
+  }
+});
 
 // GET /api/activities
 activitiesRouter.get('/', async (req, res, next) => {
