@@ -15,6 +15,7 @@ jobs:
       SCENTS_DATABASE_URL: postgres://postgres:postgres@localhost:5432/scents
       AUTH_DATABASE_URL: postgres://postgres:postgres@localhost:5432/auth
       CW_DATABASE_URL: postgres://postgres:postgres@localhost:5432/cw
+      DEALS_DATABASE_URL: postgres://postgres:postgres@localhost:5432/deals
       JWT_SECRET: test-secret-for-ci
       API_URL: http://localhost:3000/api/fitness
 

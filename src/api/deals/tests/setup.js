@@ -1,0 +1,20 @@
+require('../../../../tests/support/testEnv');
+const assertLocalDatabase = require('../../../../tests/support/assertLocalDatabase');
+const endAuthPool = require('../../../../tests/support/endAuthPool');
+const { ensureTestDatabases } = require('../../../../tests/support/testDatabases');
+
+module.exports = async () => {
+  await ensureTestDatabases();
+  assertLocalDatabase('DEALS_DATABASE_URL');
+  assertLocalDatabase('AUTH_DATABASE_URL');
+  const deals = require('../db');
+  const auth = require('../../auth/db');
+  try {
+    await auth.createAuthTables();
+    await auth.seedAccounts();
+    await deals.dropDealsTables();
+    await deals.createDealsTables();
+  } finally {
+    await Promise.all([deals.client.end(), endAuthPool()]);
+  }
+};

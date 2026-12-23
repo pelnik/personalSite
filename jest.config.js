@@ -32,6 +32,9 @@ module.exports = {
     apiProject('cw', 'src/api/cw', {
       globalSetup: '<rootDir>/tests/setup.js',
     }),
+    apiProject('deals', 'src/api/deals', {
+      globalSetup: '<rootDir>/tests/setup.js',
+    }),
     apiProject('fitness', 'src/api/fitness-tracker', {
       globalSetup: '<rootDir>/tests/setup.js',
     }),

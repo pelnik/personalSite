@@ -27,9 +27,11 @@ describe('checkout test databases', () => {
       .toThrow('Invalid test database name');
   });
 
-  test('all four environment URLs are rewritten exactly once', () => {
+  test('every environment URL is rewritten exactly once', () => {
     for (const [envVar, name] of [
       ['AUTH_DATABASE_URL', 'auth'],
+      ['CW_DATABASE_URL', 'cw'],
+      ['DEALS_DATABASE_URL', 'deals'],
       ['DATABASE_URL', 'juicebox'],
       ['FITNESS_DATABASE_URL', 'fitness'],
       ['SCENTS_DATABASE_URL', 'scents'],

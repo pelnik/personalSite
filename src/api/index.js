@@ -4,18 +4,17 @@ const fitnessRouter = require('./fitness-tracker/api');
 const scentsRouter = require('./scents/api');
 const authRouter = require('./auth/api');
 const cwRouter = require('./cw/api');
+const dealsSyncRouter = require('./deals/api/sync');
 const healthRouter = require('./health');
 const diagnosticsRouter = require('./diagnostics');
+const { parseJson } = require('./parseJson');
 
 const apiRouter = express.Router();
 
-apiRouter.use(express.json());
-// Express 5 leaves req.body undefined when there's no JSON body; the route
-// handlers expect an object, as in Express 4.
-apiRouter.use((req, res, next) => {
-  req.body ??= {};
-  next();
-});
+// Before the shared parser, because this router has its own: its uploads are
+// bigger than the usual 100 KB, and are only read once the token is checked.
+apiRouter.use('/deals/sync', dealsSyncRouter);
+apiRouter.use(parseJson());
 apiRouter.use(healthRouter);
 apiRouter.use(diagnosticsRouter);
 apiRouter.use('/auth', authRouter);

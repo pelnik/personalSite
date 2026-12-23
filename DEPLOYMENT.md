@@ -45,11 +45,12 @@ GitHub secrets the deploy needs: `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `EC2_PRO
   - **Each new Node version needs this granted again** (see [Upgrading Node](#upgrading-node)), or the server can't bind 80 or 443.
 - **`.env` in the project folder:**
   - `NODE_ENV=production` so destructive seed scripts refuse to run
-  - `DATABASE_URL`, `FITNESS_DATABASE_URL`, `SCENTS_DATABASE_URL`, `AUTH_DATABASE_URL`, `CW_DATABASE_URL`
+  - `DATABASE_URL`, `FITNESS_DATABASE_URL`, `SCENTS_DATABASE_URL`, `AUTH_DATABASE_URL`, `CW_DATABASE_URL`, `DEALS_DATABASE_URL`
   - `JWT_SECRET`
   - `STRIPE_KEY`, `PROD_STRIPE_KEY`
   - `CW_SHOWCASE_USERNAME` (optional). Set it to the account that opted to share its CW practice summaries, then restart the app. Without it, or until the account has completed practices, the showcase is hidden.
   - `ADMIN_TOKEN` (optional; enables `/api/metrics`)
+  - `DEALS_SYNC_TOKEN` (optional; lets the deal finder's script upload to `/api/deals/sync`) and `DEALS_SOURCES` (the sites its listings can come from, as `name=host`, separated by commas)
   - `METRICS_INTERVAL_MS` (optional)
 
 ## Certificates
@@ -126,6 +127,25 @@ Before merging the shared auth API (Part 1 of #57), create the `auth` database o
 
 Before merging Part 1 of #81, create the `cw` database on the production Postgres host and add `CW_DATABASE_URL` to `.env`. The new pool participates in `/api/health`. The deploy creates its tables (`npm run migrate`, see #88).
 
+Before merging #165, create the `deals` database, or the deploy's health check fails:
+
+1. Create it with the same owner as the other databases. Run this from the project folder; it reads the owner from `CW_DATABASE_URL`:
+
+   ```bash
+   DEALS_OWNER=$(node -e "require('dotenv').config(); console.log(new URL(process.env.CW_DATABASE_URL).username)")
+   sudo -u postgres createdb -O "$DEALS_OWNER" deals
+   ```
+
+2. Add these to `.env`. `DEALS_DATABASE_URL` is `CW_DATABASE_URL` with the database name changed to `deals`, and the token comes from `openssl rand -hex 32`:
+
+   ```bash
+   DEALS_DATABASE_URL=...
+   DEALS_SYNC_TOKEN=...
+   DEALS_SOURCES=gsa=www.gsaauctions.gov
+   ```
+
+The deploy creates the tables. On a development machine whose Postgres container already exists, run `docker compose exec db createdb -U postgres deals` once, then `npm run seed:deals`.
+
 Part 1 of #125 adds the auth migration `002-token-version`. The deploy applies it before starting the release. For existing local databases, use `npm run migrate` with local database URLs.
 
 Part 2 adds the auth migration `003-password-resets`. The deploy applies it before starting the release.
@@ -142,7 +162,7 @@ psql "$CW_DATABASE_URL" -c 'ALTER TABLE cw_profiles ADD COLUMN IF NOT EXISTS sta
 
 For local development, run `npm run seed:cw` once to add the column. Test and e2e databases get it during setup.
 
-Use the `seed:*` scripts for local development and tests. All except `seed:cw` refuse to run with `NODE_ENV=production`, which the server's `.env` sets. Change production schemas through migrations. If rebuilding auth is ever necessary, plan the account reset and rotate `JWT_SECRET` to invalidate existing tokens.
+Use the `seed:*` scripts for local development and tests. All except `seed:cw` and `seed:deals` refuse to run with `NODE_ENV=production`, which the server's `.env` sets. Change production schemas through migrations. If rebuilding auth is ever necessary, plan the account reset and rotate `JWT_SECRET` to invalidate existing tokens.
 
 ### Removing production seed accounts
 
