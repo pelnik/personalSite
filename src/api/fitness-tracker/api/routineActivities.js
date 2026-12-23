@@ -33,12 +33,10 @@ routineActivitiesRouter.patch(
     const { count, duration } = req.body;
     try {
       const routineActivity = await getRoutineActivityById(id);
-      const canEdit =
-        routineActivity && (await canEditRoutineActivity(routineActivityId, userId));
 
       if (!routineActivity) {
         next(routineActivityNotExist());
-      } else if (canEdit) {
+      } else if (await canEditRoutineActivity(id, userId)) {
         const updatedRoutine = await updateRoutineActivity({
           id,
           count,
@@ -68,13 +66,10 @@ routineActivitiesRouter.delete(
     const id = routineActivityId;
     try {
       const routineActivity = await getRoutineActivityById(id);
-      const canEdit =
-        routineActivity &&
-        (await canEditRoutineActivity(routineActivityId, req.user.id));
 
       if (!routineActivity) {
         next(routineActivityNotExist());
-      } else if (canEdit) {
+      } else if (await canEditRoutineActivity(id, req.user.id)) {
         const deletedActivity = await destroyRoutineActivity(id);
         res.send(deletedActivity);
       } else {
