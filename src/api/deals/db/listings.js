@@ -23,6 +23,36 @@ const IS_OPEN = `
     ELSE l.last_seen_at > now() - interval '7 days'
   END`;
 
+// Joined as `vote`. A listing has one row here once it has ever been rated,
+// with the value 'cleared' if the rating was taken back.
+const LATEST_VOTES = `(
+  SELECT DISTINCT ON (listing_id) listing_id, value, reason FROM votes ORDER BY listing_id, id DESC
+)`;
+const VOTE_COLUMN = `
+  CASE WHEN vote.value <> 'cleared'
+    THEN json_build_object('value', vote.value, 'reason', vote.reason)
+  END AS vote`;
+
+const PAGE_SIZE = 50;
+
+// Trimmed listings are never listed: they have no title or link left.
+const STATUS_FILTERS = {
+  open: IS_OPEN,
+  unrated: `l.ignored_at IS NULL AND l.trimmed_at IS NULL AND COALESCE(vote.value, 'cleared') = 'cleared'
+    AND EXISTS (SELECT 1 FROM impressions i WHERE i.repost_group_id = l.repost_group_id AND i.listing_id = l.id)`,
+  all: 'l.trimmed_at IS NULL',
+  up: "l.trimmed_at IS NULL AND vote.value = 'up'",
+  down: "l.trimmed_at IS NULL AND vote.value = 'down'",
+  ignored: 'l.trimmed_at IS NULL AND l.ignored_at IS NOT NULL',
+};
+
+const SORT_ORDERS = {
+  score: 'l.score DESC NULLS LAST',
+  newest: 'l.first_seen_at DESC',
+  price: 'l.price_cents + COALESCE(l.shipping_cents, 0) NULLS LAST',
+  ending: 'l.auction_ends_at > now() DESC NULLS LAST, l.auction_ends_at',
+};
+
 async function findRepostGroup(db, source, values) {
   // Auction sites sell many different lots under the same title in one city.
   if (values.price_type === 'bid' || !values.title_key || !values.location) return undefined;
@@ -123,6 +153,26 @@ async function getSyncListings(after, limit) {
   return rows;
 }
 
+async function searchListings({ search, source, status, sort, page }) {
+  const values = [];
+  const filters = [STATUS_FILTERS[status]];
+  if (source) filters.push(`l.source = $${values.push(source)}`);
+  if (search) filters.push(`l.title ILIKE $${values.push(`%${search.replace(/[\\%_]/g, '\\$&')}%`)}`);
+  const from = `FROM listings l LEFT JOIN ${LATEST_VOTES} vote ON vote.listing_id = l.id
+    WHERE ${filters.map((filter) => `(${filter})`).join(' AND ')}`;
+
+  const [{ rows: [{ total }] }, { rows: listings }] = await Promise.all([
+    client.query(`SELECT count(*)::int AS total ${from}`, values),
+    client.query(
+      `SELECT ${LISTING_COLUMNS}, ${VOTE_COLUMN} ${from}
+       ORDER BY ${SORT_ORDERS[sort]}, l.id DESC
+       LIMIT ${PAGE_SIZE} OFFSET $${values.length + 1}`,
+      [...values, (page - 1) * PAGE_SIZE]
+    ),
+  ]);
+  return { listings, total, page, pageSize: PAGE_SIZE };
+}
+
 // Keeps the database small. The rest of the row stays, so reposts are still
 // recognized and totals don't shrink.
 async function trimListings() {
@@ -133,4 +183,7 @@ async function trimListings() {
   `);
 }
 
-module.exports = { LISTING_COLUMNS, IS_OPEN, saveListings, getSyncListings, trimListings };
+module.exports = {
+  LISTING_COLUMNS, IS_OPEN, LATEST_VOTES, VOTE_COLUMN, STATUS_FILTERS, SORT_ORDERS,
+  saveListings, getSyncListings, searchListings, trimListings,
+};

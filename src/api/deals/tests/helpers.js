@@ -71,6 +71,26 @@ async function addVote(sourceId, value = 'up', reason = null) {
   );
 }
 
+async function login(username, password) {
+  const { body } = await api().post('/api/auth/login').send({ username, password }).expect(200);
+  return body.token;
+}
+
+// Requests as the admin account from setup.js, logging in once per test file.
+let adminToken;
+async function admin(method, path, body) {
+  adminToken ??= await login('deals-admin', 'dealspass1');
+  return api()[method](`/api/deals${path}`).set(auth(adminToken)).send(body);
+}
+
+// Gives listings scores by source id: a number, or [score, interestScore].
+async function setScores(scores) {
+  for (const [sourceId, value] of Object.entries(scores)) {
+    const [score, interest = null] = [value].flat();
+    await client.query('UPDATE listings SET score = $2, interest_score = $3 WHERE source_id = $1', [sourceId, score, interest]);
+  }
+}
+
 module.exports = {
-  app, api, auth, sync, upload, listing, auction, getRow, addVote, clearDeals, useDealsEnv, daysAgo, daysAhead, client, SYNC_TOKEN,
+  app, api, auth, login, admin, setScores, sync, upload, listing, auction, getRow, addVote, clearDeals, useDealsEnv, daysAgo, daysAhead, client, SYNC_TOKEN,
 };

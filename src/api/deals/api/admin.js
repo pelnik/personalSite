@@ -1,0 +1,86 @@
+const express = require('express');
+const { authenticate, requireAdmin } = require('../../auth');
+const {
+  buildReport, searchListings, addVote, setIgnored, getTaskStatus, STATUS_FILTERS, SORT_ORDERS,
+} = require('../db');
+const { fail, invalid } = require('../lib/fail');
+const { getSources } = require('../lib/sources');
+const { isId, queryInteger } = require('../lib/validate');
+
+const REASONS = ['not_interested', 'too_expensive', 'bad_condition', 'too_far', 'have_one'];
+const notFound = fail('DealNotFoundError', 'No listing with that id');
+
+const dealsAdminRouter = express.Router();
+dealsAdminRouter.use(authenticate(), requireAdmin);
+
+dealsAdminRouter.param('id', (req, res, next, value) => {
+  const id = /^\d{1,10}$/.test(value) ? Number(value) : NaN;
+  if (!isId(id)) return next(invalid('Invalid listing id'));
+  req.listingId = id;
+  return next();
+});
+
+function isTimeZone(value) {
+  if (typeof value !== 'string') return false;
+  try {
+    return Boolean(new Intl.DateTimeFormat('en', { timeZone: value }));
+  } catch {
+    return false;
+  }
+}
+
+dealsAdminRouter.post('/reports', async (req, res, next) => {
+  try {
+    const { timeZone, onlyIfNewDay = false } = req.body;
+    if (typeof onlyIfNewDay !== 'boolean') return next(invalid('onlyIfNewDay must be true or false'));
+    // The server runs in UTC, so only the browser knows when the day changes.
+    if ((onlyIfNewDay || timeZone !== undefined) && !isTimeZone(timeZone)) return next(invalid('Invalid time zone'));
+    return res.send({ report: await buildReport(onlyIfNewDay ? timeZone : undefined) });
+  } catch (error) { return next(error); }
+});
+
+function queryChoice(query, name, choices, fallback) {
+  const { [name]: value = fallback } = query;
+  if (value !== undefined && !choices.includes(value)) throw invalid(`Unknown ${name}`);
+  return value;
+}
+
+dealsAdminRouter.get('/listings', async (req, res, next) => {
+  try {
+    const { search = '' } = req.query;
+    if (typeof search !== 'string' || search.length > 100) return next(invalid('Search for up to 100 characters'));
+    return res.send(await searchListings({
+      search: search.trim(),
+      source: queryChoice(req.query, 'source', [...getSources().keys()]),
+      status: queryChoice(req.query, 'status', Object.keys(STATUS_FILTERS), 'open'),
+      sort: queryChoice(req.query, 'sort', Object.keys(SORT_ORDERS), 'score'),
+      page: queryInteger(req.query, 'page', { min: 1, max: 100000, fallback: 1 }),
+    }));
+  } catch (error) { return next(error); }
+});
+
+dealsAdminRouter.post('/listings/:id/votes', async (req, res, next) => {
+  try {
+    const { value, reason = null } = req.body;
+    if (!['up', 'down', 'cleared'].includes(value)) return next(invalid('value must be up, down or cleared'));
+    if (reason !== null && (value !== 'down' || !REASONS.includes(reason))) return next(invalid('Invalid reason'));
+    const vote = await addVote(req.listingId, value, reason);
+    return vote ? res.send({ vote }) : next(notFound);
+  } catch (error) { return next(error); }
+});
+
+dealsAdminRouter.put('/listings/:id/ignored', async (req, res, next) => {
+  try {
+    const { ignored } = req.body;
+    if (typeof ignored !== 'boolean') return next(invalid('ignored must be true or false'));
+    return await setIgnored(req.listingId, ignored) ? res.send({ ignored }) : next(notFound);
+  } catch (error) { return next(error); }
+});
+
+dealsAdminRouter.get('/status', async (req, res, next) => {
+  try {
+    return res.send({ sources: [...getSources().keys()], tasks: await getTaskStatus() });
+  } catch (error) { return next(error); }
+});
+
+module.exports = dealsAdminRouter;

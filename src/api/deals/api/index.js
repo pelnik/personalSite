@@ -6,6 +6,8 @@ dealsRouter.use((req, res, next) => {
   next();
 });
 
+// First, so the admin check never runs on sync requests.
 dealsRouter.use('/sync', require('./sync'));
+dealsRouter.use(require('./admin'));
 
 module.exports = dealsRouter;
