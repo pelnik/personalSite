@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { NotFound, SiteContentContainer } from '..';
 import { useAuth } from '../Auth';
+import ServerDetails from './ServerDetails';
 import { createResetLink, listAccounts, signOutAccount, type AdminAccount, type ResetLink } from './adminApi';
 
 function Accounts({ token, adminId, logout }: { token: string; adminId: number; logout: () => void }) {
@@ -115,6 +116,7 @@ export default function AdminPage() {
       <div className="admin-page">
         <h1>Admin</h1>
         <Accounts token={token} adminId={account.id} logout={logout} />
+        <ServerDetails token={token} />
       </div>
     </SiteContentContainer>
   );
