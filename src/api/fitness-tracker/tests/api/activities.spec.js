@@ -1,252 +1,152 @@
-/**
- * Activities API tests using supertest
- */
-require('dotenv').config();
-const request = require('supertest');
-const app = require('../testApp');
-const { createFakeUserWithToken } = require('../helpers');
-
+const { getActivityById, getPublicRoutinesByActivity } = require('../../db');
 const {
-  addActivityToRoutine,
-  createActivity,
-  createRoutine,
-  getPublicRoutinesByActivity,
-  getAllPublicRoutines,
-} = require('../../db');
+  api,
+  auth,
+  unique,
+  createTestUser,
+  createTestActivity,
+  createTestRoutine,
+  addTestActivity,
+} = require('../helpers');
 
-describe('/api/fitness/activities', () => {
-  let thisActivityDoesNotExistError;
-  let thisActivityAlreadyExists;
-  let token;
+const missingUser = { name: 'MissingUser', message: 'You must be logged in to perform that action' };
+const activityNotExist = { name: 'ActivityNotExist', message: "Activity doesn't exist" };
 
-  const userToCreate = 'Vertigo';
+describe('GET /api/fitness/activities', () => {
+  it('includes a newly created activity', async () => {
+    const activity = await createTestActivity();
 
-  const routineToCreate = {
-    creatorId: 0,
-    isPublic: true,
-    name: 'buff it up',
-    goal: 'lets get fit',
-  };
+    const res = await api().get('/api/fitness/activities');
 
-  const routineActivityToCreateAndUpdate = {
-    routineId: 0,
-    activityId: 0,
-    count: 20,
-    duration: 300,
-  };
+    expect(res.status).toBe(200);
+    expect(res.body).toContainEqual(activity);
+  });
+});
 
-  const activityToCreate = {
-    name: 'dead lift',
-    description: 'perfect form is the goal',
-  };
+describe('GET /api/fitness/activities/:activityId/routines', () => {
+  it('equals getPublicRoutinesByActivity and leaves out the private routine', async () => {
+    const user = await createTestUser();
+    const activity = await createTestActivity();
+    const publicRoutine = await createTestRoutine(user.id);
+    const privateRoutine = await createTestRoutine(user.id, { isPublic: false });
+    await addTestActivity(publicRoutine.id, activity.id);
+    await addTestActivity(privateRoutine.id, activity.id);
 
-  const activityToCreateAndThenUpdate = {
-    name: 'curling',
-    description: 'it occurs on ice',
-  };
+    const res = await api().get(`/api/fitness/activities/${activity.id}/routines`);
 
-  beforeAll(async () => {
-    // creates a user
-    const { fakeUser: newUser, token: userToken } = await createFakeUserWithToken(userToCreate);
-    routineToCreate.creatorId = newUser.id;
-
-    token = userToken;
-
-    // creates an activity
-    const newActivity = await createActivity(activityToCreate);
-
-    // creates a routine that is attached to the above user
-    const newRoutine = await createRoutine(routineToCreate);
-    routineActivityToCreateAndUpdate.routineId = newRoutine.id;
-
-    routineActivityToCreateAndUpdate.activityId = newActivity.id;
-
-    // adds the newActivity to the above routine
-    await addActivityToRoutine(routineActivityToCreateAndUpdate);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(await getPublicRoutinesByActivity(activity));
+    expect(res.body.map((routine) => routine.id)).toEqual([publicRoutine.id]);
   });
 
-  describe('GET /api/fitness/activities', () => {
-    it('Just returns a list of all activities in the database', async () => {
-      // Create a fake activity to watch for
-      const curls = { name: 'curls', description: '4 sets of 15.' };
-      const createdActivity = await createActivity(curls);
-      const res = await request(app).get('/api/fitness/activities');
-      const activities = res.body;
-      expect(Array.isArray(activities)).toBe(true);
-      expect(activities.length).toBeGreaterThan(0);
-      expect(activities[0].name).toBeTruthy();
-      expect(activities[0].description).toBeTruthy();
-      const [filteredActivity] = activities.filter(
-        (activity) => activity.id === createdActivity.id
-      );
-      expect(filteredActivity.name).toEqual(curls.name);
-      expect(filteredActivity.description).toEqual(curls.description);
-    });
+  it('returns a 400 ActivityNotExist for a missing activity', async () => {
+    const res = await api().get('/api/fitness/activities/999999/routines');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(activityNotExist);
+  });
+});
+
+describe('POST /api/fitness/activities', () => {
+  it('creates an activity', async () => {
+    const user = await createTestUser();
+    const name = unique('activity');
+
+    const res = await api()
+      .post('/api/fitness/activities')
+      .set(auth(user.token))
+      .send({ name, description: 'new activity' });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: expect.any(Number), name, description: 'new activity' });
+    expect(await getActivityById(res.body.id)).toEqual(res.body);
   });
 
-  describe('GET /api/fitness/activities/:activityId/routines', () => {
-    beforeAll(async () => {
-      const res = await request(app).get('/api/fitness/activities/10000/routines');
-      if (res.status >= 400) {
-        thisActivityDoesNotExistError = res.body;
-      }
-    });
+  it('returns a 400 MissingUser without a token', async () => {
+    const res = await api()
+      .post('/api/fitness/activities')
+      .send({ name: unique('activity'), description: 'no token' });
 
-    it('Get a list of all public routines which feature that activity', async () => {
-      const routines = await getAllPublicRoutines();
-      const testRoutine = routines.find((routine) => routine.name === routineToCreate.name);
-      const [testActivity] = testRoutine.activities;
-      const res = await request(app).get(
-        `/api/fitness/activities/${testActivity.id}/routines`
-      );
-      const routinesFromDB = await getPublicRoutinesByActivity(testActivity);
-      expect(res.body).toEqual(routinesFromDB);
-    });
-
-    it('Should return an error when you ask for an activity that does not exist', async () => {
-      expect(thisActivityDoesNotExistError).toMatchObject({
-        message: expect.any(String),
-        name: expect.any(String),
-      });
-    });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(missingUser);
   });
 
-  describe('POST /api/fitness/activities', () => {
-    const activityToTestDuplicateErrorHandling = {
-      name: 'pull ups are very useful',
-      description: 'they take time and consistent effort to improve',
-    };
+  it('returns a 400 ActivityAlreadyExist for a duplicate name', async () => {
+    const user = await createTestUser();
+    const activity = await createTestActivity();
 
-    beforeAll(async () => {
-      // this is to create the activity
-      await request(app)
-        .post('/api/fitness/activities')
-        .send(activityToTestDuplicateErrorHandling)
-        .set('Authorization', `Bearer ${token}`);
-    });
+    const res = await api()
+      .post('/api/fitness/activities')
+      .set(auth(user.token))
+      .send({ name: activity.name, description: 'again' });
 
-    beforeAll(async () => {
-      // this is to try and create a duplicate activity and to save the error
-      const res = await request(app)
-        .post('/api/fitness/activities')
-        .send(activityToTestDuplicateErrorHandling)
-        .set('Authorization', `Bearer ${token}`);
-      if (res.status >= 400) {
-        thisActivityAlreadyExists = res.body;
-      }
-    });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ name: 'ActivityAlreadyExist', message: 'This activity already exists' });
+  });
+});
 
-    it('Creates a new activity', async () => {
-      const activityToCreateAndUpdate = {
-        name: 'jump rope like a boxer',
-        description: 'it is great cardio',
-      };
+describe('PATCH /api/fitness/activities/:activityId', () => {
+  it("lets any logged-in user update an activity's name and description (activities have no owner)", async () => {
+    const user = await createTestUser();
+    const activity = await createTestActivity();
+    const name = unique('renamed');
 
-      const res = await request(app)
-        .post('/api/fitness/activities')
-        .send(activityToCreateAndUpdate)
-        .set('Authorization', `Bearer ${token}`);
+    const res = await api()
+      .patch(`/api/fitness/activities/${activity.id}`)
+      .set(auth(user.token))
+      .send({ name, description: 'updated' });
 
-      expect(res.body.name).toEqual(activityToCreateAndUpdate.name);
-      expect(res.body.description).toEqual(activityToCreateAndUpdate.description);
-    });
-
-    it('responds with an error when a activity already exists with the same name', async () => {
-      expect(thisActivityAlreadyExists).toMatchObject({
-        message: expect.any(String),
-        name: expect.any(String),
-      });
-    });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: activity.id, name, description: 'updated' });
+    expect(await getActivityById(activity.id)).toEqual(res.body);
   });
 
-  describe('PATCH /api/fitness/activities/:activityId', () => {
-    let createdActivityToBePatched;
-    let errorForWhenAnActivityDoesNotExist;
-    let dataForActivityThatWillBeUsedToCheckTheErrorHandling;
-    let errorForWhenThePatchAttemptsToChangeTheNameToOneThatExists;
+  it('returns a 400 MissingUser without a token', async () => {
+    const activity = await createTestActivity();
 
-    beforeAll(async () => {
-      // this is to create the activity that we will then attempt to update
-      const res = await request(app)
-        .post('/api/fitness/activities')
-        .send(activityToCreateAndThenUpdate)
-        .set('Authorization', `Bearer ${token}`);
-      createdActivityToBePatched = res.body;
-    });
+    const res = await api().patch(`/api/fitness/activities/${activity.id}`).send({ description: 'no token' });
 
-    beforeAll(async () => {
-      // this attempt to patch an activity that does not exist
-      const activityThatShouldNotExist = {
-        name: 'sedentary behavior',
-        description: 'moving is good',
-      };
-      const res = await request(app)
-        .patch('/api/fitness/activities/424242424242')
-        .send(activityThatShouldNotExist)
-        .set('Authorization', `Bearer ${token}`);
-      if (res.status >= 400) {
-        errorForWhenAnActivityDoesNotExist = res.body;
-      }
-    });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(missingUser);
+  });
 
-    beforeAll(async () => {
-      // this create an activity that we will use in the next beforeAll
-      const aNewActivityToUseAsATest = {
-        name: 'Boat',
-        description: 'Deceptively challenging',
-      };
+  it('returns a 400 ActivityNotExist for a missing activity', async () => {
+    const user = await createTestUser();
 
-      const res = await request(app)
-        .post('/api/fitness/activities')
-        .send(aNewActivityToUseAsATest)
-        .set('Authorization', `Bearer ${token}`);
+    const res = await api()
+      .patch('/api/fitness/activities/999999')
+      .set(auth(user.token))
+      .send({ description: 'missing' });
 
-      dataForActivityThatWillBeUsedToCheckTheErrorHandling = res.body;
-    });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(activityNotExist);
+  });
 
-    beforeAll(async () => {
-      // this will attempt to patch an activity and change the name to one that already exists
-      const patchData = {
-        name: dataForActivityThatWillBeUsedToCheckTheErrorHandling.name,
-        description: 'change can be good',
-      };
-      const res = await request(app)
-        .patch(`/api/fitness/activities/${createdActivityToBePatched.id}`)
-        .send(patchData)
-        .set('Authorization', `Bearer ${token}`);
-      if (res.status >= 400) {
-        errorForWhenThePatchAttemptsToChangeTheNameToOneThatExists = res.body;
-      }
-    });
+  it('returns a 400 NameAlreadyExist for a name another activity has', async () => {
+    const user = await createTestUser();
+    const activity = await createTestActivity();
+    const other = await createTestActivity();
 
-    it('Anyone can update an activity', async () => {
-      const newActivityData = {
-        name: 'Double Bicep Curls',
-        description: 'They hurt EVEN MORE, but you will thank you later',
-      };
-      const res = await request(app)
-        .patch(`/api/fitness/activities/${createdActivityToBePatched.id}`)
-        .send(newActivityData)
-        .set('Authorization', `Bearer ${token}`);
+    const res = await api()
+      .patch(`/api/fitness/activities/${activity.id}`)
+      .set(auth(user.token))
+      .send({ name: other.name });
 
-      expect(res.body.name).toEqual(newActivityData.name);
-      expect(res.body.description).toEqual(newActivityData.description);
-    });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ name: 'NameAlreadyExist', message: 'Name already exists' });
+    expect(await getActivityById(activity.id)).toEqual(activity);
+  });
 
-    it('returns an error when updating an activity that does not exist', async () => {
-      expect(errorForWhenAnActivityDoesNotExist).toMatchObject({
-        message: expect.any(String),
-        name: expect.any(String),
-      });
-    });
+  it('keeps its own name when the request sends it unchanged', async () => {
+    const user = await createTestUser();
+    const activity = await createTestActivity();
 
-    it('returns an error when changing an activity to have the name of an existing activity', async () => {
-      expect(
-        errorForWhenThePatchAttemptsToChangeTheNameToOneThatExists
-      ).toMatchObject({
-        message: expect.any(String),
-        name: expect.any(String),
-      });
-    });
+    const res = await api()
+      .patch(`/api/fitness/activities/${activity.id}`)
+      .set(auth(user.token))
+      .send({ name: activity.name, description: 'same name' });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ...activity, description: 'same name' });
   });
 });

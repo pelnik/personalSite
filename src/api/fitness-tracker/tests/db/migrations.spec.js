@@ -3,6 +3,8 @@ const client = require('../../db/client');
 const [baseline, sharedAccounts] = require('../../db/migrations');
 
 it('replaces legacy users and routines with demo data linked to shared accounts', async () => {
+  // The migration rebuilds the demo data with the seed's functions, which log.
+  const log = jest.spyOn(console, 'log').mockImplementation(() => {});
   const db = await client.connect();
   try {
     await db.query('BEGIN');
@@ -37,5 +39,6 @@ it('replaces legacy users and routines with demo data linked to shared accounts'
   } finally {
     await db.query('ROLLBACK');
     db.release();
+    log.mockRestore();
   }
 });

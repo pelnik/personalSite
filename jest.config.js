@@ -34,7 +34,6 @@ module.exports = {
     }),
     apiProject('fitness', 'src/api/fitness-tracker', {
       globalSetup: '<rootDir>/tests/setup.js',
-      globalTeardown: '<rootDir>/tests/tearDown.js',
     }),
     apiProject('juicebox', 'src/api/juicebox', {
       globalSetup: '<rootDir>/tests/setup.js',
