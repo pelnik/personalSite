@@ -1,0 +1,41 @@
+# This site's Caddy config. The server's /etc/caddy/Caddyfile imports
+# /etc/caddy/sites/*.caddy; copy this file there after changing it.
+# See DEPLOYMENT.md, "Updating the Caddy config".
+pelnik.dev {
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:3000 {
+		# Hold requests while the app restarts during a deploy.
+		lb_try_duration 10s
+		lb_try_interval 250ms
+		# What the visitor's own connection used, for /api/diagnostics.
+		header_up X-Client-TLS-Version {tls_version}
+		header_up X-Client-HTTP-Version {http.request.proto}
+	}
+
+	handle_errors {
+		@down expression `{err.status_code} in [502, 503, 504]`
+		handle @down {
+			header Retry-After 30
+			header Cache-Control no-store
+			@api path /api/*
+			handle @api {
+				header Content-Type application/json
+				respond `{"name":"ServiceUnavailable","message":"The site is restarting. Try again in a minute."}` 503
+			}
+			handle {
+				header Content-Type "text/html; charset=utf-8"
+				respond <<HTML
+					<!DOCTYPE html>
+					<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Back shortly</title></head>
+					<body style="font-family: system-ui, sans-serif; max-width: 32rem; margin: 4rem auto; padding: 0 1rem;">
+					<h1>Back shortly</h1><p>The site is being updated. Try again in a minute.</p></body></html>
+					HTML 503
+			}
+		}
+	}
+}
+
+www.pelnik.dev {
+	redir https://pelnik.dev{uri} permanent
+}

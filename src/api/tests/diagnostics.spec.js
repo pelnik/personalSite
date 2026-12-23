@@ -1,5 +1,10 @@
 const request = require('supertest');
+
+// Before the app loads: the real one connects to port 443.
+jest.mock('../certificateExpiry', () => ({ readCertificateExpiry: jest.fn() }));
+const { readCertificateExpiry } = require('../certificateExpiry');
 const app = require('../../../tests/support/apiApp');
+const siteApp = require('../../../app');
 const { pools } = require('../createPool');
 
 describe('GET /api/diagnostics', () => {
@@ -57,12 +62,44 @@ describe('GET /api/diagnostics', () => {
     });
   });
 
-  it('uses the socket IP even when a forwarding header is present', async () => {
+  it("reports the visitor's own connection behind the proxy", async () => {
+    readCertificateExpiry.mockResolvedValue('2027-01-01T00:00:00.000Z');
+
     const res = await request(app)
       .get('/api/diagnostics')
-      .set('X-Forwarded-For', '203.0.113.9');
+      .set('Host', 'pelnik.dev')
+      .set('X-Forwarded-For', '203.0.113.9')
+      .set('X-Forwarded-Proto', 'https')
+      .set('X-Client-TLS-Version', 'tls1.3')
+      .set('X-Client-HTTP-Version', 'HTTP/2.0');
 
-    expect(res.body.visitor.ip).toMatch(/^(127\.0\.0\.1|::1)$/);
+    expect(res.body.visitor).toMatchObject({ ip: '203.0.113.9', secure: true, httpVersion: '2.0' });
+    expect(res.body.tls).toEqual({ protocol: 'TLSv1.3', certificateExpires: '2027-01-01T00:00:00.000Z' });
+    expect(readCertificateExpiry).toHaveBeenCalledWith('pelnik.dev');
+  });
+
+  it('answers with a null expiry when the certificate cannot be read', async () => {
+    readCertificateExpiry.mockResolvedValue(null);
+
+    const res = await request(app).get('/api/diagnostics').set('X-Client-TLS-Version', 'tls1.2');
+
+    expect(res.status).toBe(200);
+    expect(res.body.tls).toEqual({ protocol: 'TLSv1.2', certificateExpires: null });
+  });
+
+  it('reports the direct connection without proxy headers', async () => {
+    const res = await request(app).get('/api/diagnostics');
+
+    expect(res.body.visitor).toMatchObject({ ip: '127.0.0.1', secure: false, httpVersion: '1.1' });
+    expect(res.body.tls).toBeNull();
+  });
+
+  it('trusts forwarding headers only from a loopback peer', () => {
+    const trusts = siteApp.get('trust proxy fn');
+
+    expect(trusts('127.0.0.1', 0)).toBe(true);
+    expect(trusts('::1', 0)).toBe(true);
+    expect(trusts('203.0.113.9', 0)).toBe(false);
   });
 
   it('still answers 200 when a database is unreachable', async () => {

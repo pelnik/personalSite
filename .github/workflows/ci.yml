@@ -76,6 +76,11 @@ jobs:
       - name: Run API tests
         run: npm run test:api
 
+      - name: Validate the Caddy config
+        run: >
+          docker run --rm -v "$PWD/deploy/caddy:/etc/caddy/sites:ro" caddy:2
+          caddy validate --adapter caddyfile --config /etc/caddy/sites/personalsite.caddy
+
       # Before the build: it prerenders pages in Chromium.
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
@@ -201,8 +206,15 @@ jobs:
           SWAPPED=0
           MANIFEST_CURRENT=0
 
+          # Asks the app directly, on the port it's configured to use. Behind Caddy,
+          # port 80 answers even when the app is down. A rollback can land on a
+          # commit from before the script existed, which only used port 80.
           health() {
-            curl -fsS --retry 10 --retry-delay 3 --retry-connrefused http://localhost/api/health
+            if [[ -f scripts/health-check.js ]]; then
+              node scripts/health-check.js
+            else
+              curl -fsS --retry 10 --retry-delay 3 --retry-connrefused http://localhost/api/health
+            fi
           }
 
           stop_app() {
@@ -302,6 +314,14 @@ jobs:
           pm2 start ecosystem.config.js || fail
           pm2 save || fail
           health || fail
+
+          # Only warnings: a proxy problem isn't a reason to roll back a healthy app.
+          curl -fsS --max-time 10 --resolve pelnik.dev:443:127.0.0.1 https://pelnik.dev/api/health >/dev/null \
+            || echo "::warning::The app is healthy but https://pelnik.dev/api/health failed through the proxy."
+          if [[ -f /etc/caddy/sites/personalsite.caddy ]] \
+            && ! cmp -s deploy/caddy/personalsite.caddy /etc/caddy/sites/personalsite.caddy; then
+            echo "::warning::deploy/caddy/personalsite.caddy differs from the installed copy. See DEPLOYMENT.md, \"Updating the Caddy config\"."
+          fi
           REMOTE
 
       - name: Warn if main has moved on

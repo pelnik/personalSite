@@ -10,6 +10,8 @@ const apiRouter = require('../../src/api');
 const { serveDuringFile } = require('./loopback');
 
 const app = express();
+// Must match app.js, so tests see the same req.ip and req.secure.
+app.set('trust proxy', 'loopback');
 app.use('/api', apiRouter);
 
 // The /api router answers every error itself, so this only runs if a handler
