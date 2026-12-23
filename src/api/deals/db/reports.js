@@ -11,16 +11,26 @@ const UNCERTAIN_PICKS = 3;
 // only the price is saved with a showing or a vote.
 const droppedFrom = (price) => `(c.price_type = 'fixed' AND c.price_cents::bigint * 100 <= ${price}::bigint * 85)`;
 
+// A listing is left out if its size or department is known and doesn't fit any
+// interest that found it. One found by browsing, or by no interest, always fits.
+const FITS_AN_INTEREST = `
+  (l.found_by_browsing OR NOT EXISTS (SELECT 1 FROM listing_interests link WHERE link.listing_id = l.id) OR EXISTS (
+    SELECT 1 FROM listing_interests link JOIN interests i ON i.id = link.interest_id
+    WHERE link.listing_id = l.id
+      AND (l.size IS NULL OR i.sizes = '{}' OR string_to_array(l.size, '/') && i.sizes)
+      AND (l.department IS NULL OR i.department IS NULL OR l.department = i.department)
+  ))`;
+
 const PICK_LISTINGS = `
   WITH candidates AS MATERIALIZED (
-    -- One per repost group: the cheapest.
+    -- One per repost group: the cheapest that fits.
     SELECT DISTINCT ON (l.repost_group_id)
       l.id, l.repost_group_id, l.source, l.price_type, l.price_cents, l.score, l.interest_score,
       CASE WHEN l.price_type = 'fixed'
         THEN (l.price_cents + COALESCE(l.shipping_cents, 0))::float8 / NULLIF(l.value_cents, 0)
       END AS price_ratio
     FROM listings l
-    WHERE ${IS_OPEN}
+    WHERE ${IS_OPEN} AND ${FITS_AN_INTEREST}
     ORDER BY l.repost_group_id, l.price_cents + COALESCE(l.shipping_cents, 0) NULLS LAST, l.id
   ),
   eligible AS MATERIALIZED (

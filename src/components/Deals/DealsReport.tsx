@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { SiteContentContainer } from '..';
 import { useAuth } from '../Auth';
 import applyChange from './applyChange';
 import DealCard from './DealCard';
+import DealsHeading from './DealsHeading';
 import SiteStatus from './SiteStatus';
 import { buildReport, errorMessage, getStatus, getTodaysReport, type Report, type TaskStatus } from './dealsApi';
 import { formatDay, isToday } from './format';
@@ -69,10 +69,7 @@ export default function DealsReport() {
   return (
     <SiteContentContainer>
       <div className="deals-page">
-        <div className="deals-heading">
-          <h1 ref={heading}>Deals</h1>
-          <Link to="/deals/all">All listings</Link>
-        </div>
+        <DealsHeading title="Deals" ref={heading} />
         {tasks && <SiteStatus tasks={tasks} />}
         {statusError && <p role="alert" className="deal-error">Collection status: {statusError}</p>}
         {report && (

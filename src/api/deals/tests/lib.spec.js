@@ -76,7 +76,7 @@ describe('cleanListing', () => {
 
   test('returns only the columns that were sent', () => {
     expect(cleanListing({ source: 'shop', sourceId: 'a1', valueCents: 500, condition: null }, getSources())).toEqual({
-      source: 'shop', sourceId: 'a1', values: { value_cents: 500, condition: null },
+      source: 'shop', sourceId: 'a1', values: { value_cents: 500, condition: null }, interestIds: [],
     });
   });
 

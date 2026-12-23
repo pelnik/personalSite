@@ -27,7 +27,7 @@ function useDealsEnv() {
 }
 
 async function clearDeals() {
-  await client.query('TRUNCATE collector_runs, votes, impressions, reports, price_changes, listings, model_runs RESTART IDENTITY');
+  await client.query('TRUNCATE listing_interests, interests, collector_runs, votes, impressions, reports, price_changes, listings, model_runs RESTART IDENTITY');
 }
 
 const HOSTS = { gsa: 'www.gsaauctions.gov', shop: 'shop.example.com' };

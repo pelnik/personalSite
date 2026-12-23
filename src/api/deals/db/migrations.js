@@ -89,4 +89,36 @@ module.exports = [{
       );
     `);
   },
+}, {
+  id: '002-interests',
+  async up(db) {
+    await db.query(`
+      ALTER TABLE listings
+        ADD COLUMN size TEXT,
+        ADD COLUMN department TEXT CHECK (department IN ('mens', 'womens', 'kids')),
+        ADD COLUMN found_by_browsing BOOLEAN NOT NULL DEFAULT false;
+      CREATE TABLE interests (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL,
+        search_terms TEXT[] NOT NULL,
+        sources TEXT[] NOT NULL,
+        source_categories JSONB NOT NULL,
+        max_price_cents INTEGER,
+        max_distance_miles INTEGER,
+        sizes TEXT[] NOT NULL,
+        department TEXT CHECK (department IN ('mens', 'womens', 'kids')),
+        priority TEXT NOT NULL CHECK (priority IN ('high', 'normal', 'paused')),
+        last_searched JSONB NOT NULL DEFAULT '{}',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE UNIQUE INDEX interests_name ON interests (lower(name));
+      CREATE TABLE listing_interests (
+        listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+        interest_id INTEGER NOT NULL REFERENCES interests(id) ON DELETE CASCADE,
+        PRIMARY KEY (listing_id, interest_id)
+      );
+      CREATE INDEX listing_interests_interest ON listing_interests (interest_id);
+    `);
+  },
 }];

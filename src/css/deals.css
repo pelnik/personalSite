@@ -3,7 +3,9 @@
 .deals-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .site-full-window .deals-page a { display: inline; color: #176b81; text-decoration: underline; }
 .site-full-window .deals-heading a, .site-full-window .deals-pages a { display: inline-flex; align-items: center; min-height: 44px; }
-.deals-page button, .deals-page select, .deals-page input {
+.deals-nav { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.site-full-window .deals-nav a[aria-current='page'] { color: inherit; font-weight: 700; text-decoration: none; }
+.deals-page button, .deals-page select, .deals-page textarea, .deals-page input:not([type='checkbox']) {
   min-height: 44px;
   border: 1px solid #6c7a80;
   background: white;
@@ -16,7 +18,7 @@
 .deals-page button:hover { background: #e7f0ff; }
 .deals-page button[aria-pressed='true'] { background: #176b81; border-color: #176b81; color: white; }
 .deals-page button:disabled, .deals-page button[aria-disabled='true'] { opacity: .65; cursor: default; }
-.deals-page :is(a, button, select, input):focus-visible { outline: 3px solid #176b81; outline-offset: 2px; }
+.deals-page :is(a, button, select, input, textarea):focus-visible { outline: 3px solid #176b81; outline-offset: 2px; }
 
 .deals-status { list-style: none; }
 .deals-status li { padding: .25rem 0; overflow-wrap: anywhere; }
@@ -57,7 +59,19 @@
 .deal-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
 .deal-error { color: #b42318; font-weight: 700; }
 
+
+.interest-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: 1rem; border: 1px solid #a1a8b3; background: white; }
+.interest-form > h2, .interest-form > .interest-wide { grid-column: 1 / -1; }
+.interest-form label { display: grid; align-content: start; gap: .25rem; font-weight: 600; }
+.interest-form :is(input:not([type='checkbox']), select, textarea) { width: 100%; padding: .5rem .75rem; font-weight: 400; }
+.interest-form small { font-weight: 400; }
+.interest-form fieldset { display: grid; gap: .75rem; padding: .75rem 1rem 1rem; border: 1px solid #6c7a80; }
+.interest-form legend { padding: 0 .25rem; font-weight: 600; }
+.interest-form .interest-site { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
+.interest-site input { width: 1.35rem; height: 1.35rem; }
+
 @media (max-width: 600px) {
+  .interest-form { grid-template-columns: minmax(0, 1fr); }
   .site-full-window .site-content-parent:has(.deals-page) { padding-inline: 1rem; }
   .deals-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

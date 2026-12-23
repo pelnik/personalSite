@@ -34,9 +34,22 @@ const FOR_SALE = [
   ['Copper watering can', null, null, 2800, 699, null, 'new', null],
 ];
 
+const INTERESTS = [
+  {
+    name: 'Garden things', category: 'Home', search_terms: ['garden bench', 'planter', 'watering can'], sources: ['shop'],
+    source_categories: { shop: 'Yard' }, max_price_cents: 6000, max_distance_miles: 40, sizes: [], department: null, priority: 'high',
+  },
+  {
+    name: 'Bookcases', category: 'Furniture', search_terms: ['oak bookcase'], sources: ['shop'],
+    source_categories: {}, max_price_cents: null, max_distance_miles: 15, sizes: [], department: null, priority: 'paused',
+  },
+];
+
 async function seedDeals(deals) {
   await deals.dropDealsTables();
   await deals.createDealsTables();
+  const { stampMigrations } = require('../../src/api/migrations');
+  await stampMigrations('deals');
   const { titleKey } = require('../../src/api/deals/lib/titleKey');
 
   const listings = [
@@ -63,6 +76,13 @@ async function seedDeals(deals) {
         item.endsAt, fromNow(-index), score]
     );
   }
+  const [garden, bookcases] = [await deals.saveInterest(INTERESTS[0]), await deals.saveInterest(INTERESTS[1])];
+  await deals.saveSearches('shop', fromNow(-5), [garden]);
+  await deals.client.query(
+    `INSERT INTO listing_interests (listing_id, interest_id)
+     SELECT id, CASE WHEN title = 'Oak bookcase' THEN $1::int ELSE $2::int END FROM listings WHERE source = 'shop'`,
+    [bookcases, garden]
+  );
   await deals.saveRun('e2e-1', { task: 'gsa', source: 'gsa', started_at: fromNow(-3), finished_at: fromNow(-2), pages: 2, listings: 21 });
   await deals.saveRun('e2e-2', {
     task: 'shop', source: 'shop', started_at: fromNow(-73), finished_at: fromNow(-72), pages: 1, listings: 0, problem: 'Page layout changed',

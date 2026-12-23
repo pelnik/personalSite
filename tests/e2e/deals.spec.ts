@@ -22,7 +22,7 @@ test.describe('access', () => {
 
   test('other accounts see the not-found page and no Deals link', async ({ page }) => {
     await loginAs(page, 'albert', 'bertie99');
-    for (const path of ['/deals', '/deals/all']) {
+    for (const path of ['/deals', '/deals/all', '/deals/interests']) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible();
     }

@@ -9,6 +9,7 @@ const LISTING_COLUMNS = `
   l.price_cents AS "priceCents", l.shipping_cents AS "shippingCents", l.price_type AS "priceType",
   l.condition, l.value_cents AS "valueCents", l.claude_rating AS "claudeRating",
   l.claude_note AS "claudeNote", l.location, l.distance_miles AS "distanceMiles",
+  l.size, l.department, l.found_by_browsing AS "foundByBrowsing",
   l.auction_ends_at AS "auctionEndsAt", l.first_seen_at AS "firstSeenAt",
   l.last_seen_at AS "lastSeenAt", l.opened_at AS "openedAt",
   l.repost_group_id AS "repostGroupId", l.ignored_at AS "ignoredAt",
@@ -115,6 +116,17 @@ async function saveListing(db, listing, seenAt) {
   if (values.title) values.title_key = titleKey(values.title);
   const id = existing?.id ?? await insertListing(db, { source, sourceId, values }, seenAt);
   if (existing) await updateListing(db, id, values, seenAt);
+
+  // Added to the links it already has. Interests deleted since the script last
+  // asked for the list are left out.
+  if (listing.interestIds.length) {
+    await db.query(
+      `INSERT INTO listing_interests (listing_id, interest_id)
+       SELECT $1, id FROM interests WHERE id = ANY($2::int[]) FOR KEY SHARE
+       ON CONFLICT DO NOTHING`,
+      [id, listing.interestIds]
+    );
+  }
 
   const price = values.price_cents ?? null;
   if (price !== null && price !== (existing?.price_cents ?? null)) {

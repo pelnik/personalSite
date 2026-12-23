@@ -35,6 +35,29 @@ export type TaskStatus = {
 };
 export type DealsStatus = { sources: string[]; tasks: TaskStatus[] };
 
+export type Department = 'mens' | 'womens' | 'kids';
+export type Priority = 'high' | 'normal' | 'paused';
+export type InterestFields = {
+  name: string;
+  category: string;
+  searchTerms: string[];
+  sources: string[];
+  // What the site itself calls the category to search in, by source.
+  sourceCategories: Record<string, string>;
+  maxPriceCents: number | null;
+  maxDistanceMiles: number | null;
+  sizes: string[];
+  department: Department | null;
+  priority: Priority;
+};
+export type Interest = InterestFields & {
+  id: number;
+  lastSearched: Record<string, string>;
+  found: number;
+  shown: number;
+  liked: number;
+};
+
 async function request<T>(token: string, path: string, method = 'GET', body?: object): Promise<T> {
   let response: Response;
   let data;
@@ -64,6 +87,11 @@ export const buildReport = (token: string) =>
 export const searchListings = (token: string, query: URLSearchParams) =>
   request<ListingPage>(token, `/listings?${query}`);
 export const getStatus = (token: string) => request<DealsStatus>(token, '/status');
+export const getInterests = (token: string) =>
+  request<{ interests: Interest[]; categories: string[] }>(token, '/interests');
+export const saveInterest = (token: string, id: number | null, fields: InterestFields) =>
+  request<{ id: number }>(token, id ? `/interests/${id}` : '/interests', id ? 'PUT' : 'POST', fields);
+export const deleteInterest = (token: string, id: number) => request(token, `/interests/${id}`, 'DELETE');
 export const saveVote = (token: string, id: number, vote: Vote | null) =>
   request(token, `/listings/${id}/votes`, 'POST', vote ?? { value: 'cleared' });
 export const saveIgnored = (token: string, id: number, ignored: boolean) =>
