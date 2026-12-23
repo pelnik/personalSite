@@ -1,4 +1,5 @@
 const express = require('express');
+const { parseJson } = require('../../parseJson');
 const { requireToken } = require('../../requireToken');
 const { saveListings, getSyncListings, trimListings, saveRun, getVotes, createModelRun, saveScores } = require('../db');
 const { invalid } = require('../lib/fail');
@@ -7,13 +8,19 @@ const { getSources } = require('../lib/sources');
 const { MAX_ID, isId, isPlainObject, isTime, isWhole, queryInteger } = require('../lib/validate');
 
 const MAX_LISTINGS = 100;
+// Room for a full batch with every text field at its longest.
+const MAX_BODY = '4mb';
 const MAX_SCORES = 500;
 const CLOCK_SKEW_MS = 60 * 60 * 1000;
 
 // Uploads from the script on Matt's Mac. It has its own token because a site
 // login expires after a week, and the token works nowhere else.
 const syncRouter = express.Router();
-syncRouter.use(requireToken('DEALS_SYNC_TOKEN', 'Deals sync token required'));
+syncRouter.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+syncRouter.use(requireToken('DEALS_SYNC_TOKEN', 'Deals sync token required'), parseJson({ limit: MAX_BODY }));
 
 function readTime(value, name) {
   if (!isTime(value)) throw invalid(`${name} must be a date and time with a time zone`);
