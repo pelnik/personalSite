@@ -8,6 +8,9 @@
 const tls = require('node:tls');
 
 const CACHE_MS = 60 * 60 * 1000;
+// A failed read is retried sooner: the proxy may only be starting up, or still
+// getting its first certificate.
+const FAILED_CACHE_MS = 60 * 1000;
 const cache = new Map();
 
 function connectForExpiry(servername, { host, port, timeoutMs }) {
@@ -36,13 +39,13 @@ function connectForExpiry(servername, { host, port, timeoutMs }) {
 }
 
 // Resolves to the expiry as an ISO string, or null if it can't be read. Never
-// rejects. Results, null included, are cached per servername for an hour.
+// rejects. Cached per servername: an hour for a date, a minute for null.
 async function readCertificateExpiry(servername, { host = '127.0.0.1', port = 443, timeoutMs = 2000 } = {}) {
   const cached = cache.get(servername);
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.value;
+  if (cached && Date.now() < cached.expiresAt) return cached.value;
 
   const value = await connectForExpiry(servername, { host, port, timeoutMs });
-  cache.set(servername, { value, at: Date.now() });
+  cache.set(servername, { value, expiresAt: Date.now() + (value === null ? FAILED_CACHE_MS : CACHE_MS) });
   return value;
 }
 

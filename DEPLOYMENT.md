@@ -83,7 +83,7 @@ Run as `ubuntu` on EC2. Expect up to a minute of downtime around step 6.
 5. Add to `.env`: `HTTP_HOST=127.0.0.1`, `HTTP_PORT=3000`, `HTTPS_PORT=off`.
 6. Run `source ~/.nvm/nvm.sh && pm2 restart personalsite && sudo systemctl enable --now caddy`. Node moves to `127.0.0.1:3000`, and Caddy takes 80/443 and obtains certificates within seconds.
 7. Verify every acceptance criterion in "Cutover acceptance criteria" below.
-   If `/diagnostics` shows the certificate expiry as "Unknown", it was probably opened before Caddy had its certificate, and that result is cached for an hour. Run `pm2 restart personalsite` and reload the page.
+   If `/diagnostics` shows the certificate expiry as "Unknown", it was probably opened before Caddy had its certificate. Wait a minute and reload the page.
 8. **Rollback**, if needed:
    1. `sudo systemctl disable --now caddy`.
    2. Remove the three `.env` lines.
