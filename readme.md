@@ -6,7 +6,7 @@ A personal website built with React frontend and Express backend, featuring mult
 
 - Node.js 20+
 - Docker and Docker Compose
-- PostgreSQL client (for seeding): `brew install postgresql` on macOS
+- PostgreSQL 18 client tools (for the database restore tests): `brew install postgresql@18` on macOS, then add its `bin` folder to your `PATH`
 
 ## Local Development Setup
 
@@ -16,7 +16,7 @@ A personal website built with React frontend and Express backend, featuring mult
 docker compose up db -d --no-recreate
 ```
 
-This starts a PostgreSQL 16 container with three databases: `juicebox`, `fitness`, and `scents`.
+This starts a PostgreSQL 18 container with five databases: `auth`, `cw`, `juicebox`, `fitness`, and `scents`. If you already have a Postgres 16 container from before the upgrade, this keeps using it; see [Moving local data to Postgres 18](#moving-local-data-to-postgres-18).
 
 ### 2. Configure environment
 
@@ -90,6 +90,31 @@ docker compose down
 # Stop containers and delete data
 docker compose down -v
 ```
+
+### Moving local data to Postgres 18
+
+Postgres 18 can't read a Postgres 16 volume, so the data has to be dumped and restored. Do this once per machine, from a checkout that has the Postgres 18 `docker-compose.yml`. It replaces the container every checkout shares, so make sure nothing else is using the database.
+
+```bash
+# 1. Dump the development databases (not the test ones, which are recreated when needed)
+mkdir -p ~/personalsite-pg16
+for db in auth cw fitness juicebox scents; do
+  docker exec personalsite-db pg_dump -U postgres -Fc "$db" > ~/personalsite-pg16/$db.dump || echo "FAILED: $db"
+done
+
+# 2. Only if nothing failed: replace the container. Its Postgres 16 volume stays.
+docker rm -f personalsite-db
+docker compose up db -d --wait
+
+# 3. Restore into the empty databases
+for db in auth cw fitness juicebox scents; do
+  docker exec -i personalsite-db pg_restore -U postgres --exit-on-error -d "$db" < ~/personalsite-pg16/$db.dump || echo "FAILED: $db"
+done
+```
+
+To go back, run `docker rm -f personalsite-db`, then `docker compose up db -d` from a checkout that still has the Postgres 16 file. Once you're happy with Postgres 18, delete the dumps and the old volume (`docker volume rm personalsite_postgres_data`).
+
+Until the old volume is deleted, recreating the container from a checkout older than this change switches everyone back to the Postgres 16 data, and anything saved after that goes there. Always pass `--no-recreate`, and delete the old volume soon after the move.
 
 ## NPM Scripts
 

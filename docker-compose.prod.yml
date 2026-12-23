@@ -11,7 +11,7 @@ services:
   # PostgreSQL Database (Production)
   # ---------------------------------------------------------------------------
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: personalsite-db-prod
     restart: unless-stopped
     environment:
@@ -19,7 +19,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Database password required}
       POSTGRES_DB: postgres
     volumes:
-      - postgres_data_prod:/var/lib/postgresql/data
+      # Not the older postgres_data_prod volume: it holds Postgres 16 data, which
+      # 18 can't read.
+      - postgres_data_prod_18:/var/lib/postgresql
       - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
@@ -65,4 +67,4 @@ networks:
     driver: bridge
 
 volumes:
-  postgres_data_prod:
+  postgres_data_prod_18:
