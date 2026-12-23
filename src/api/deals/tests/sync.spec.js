@@ -139,6 +139,23 @@ describe('POST /sync/listings', () => {
   });
 });
 
+test('accepts a full batch with every text field at its longest', async () => {
+  const text = (length) => '漢'.repeat(length);
+  const longUrl = `https://shop.example.com/${'a'.repeat(1970)}`;
+  const listings = Array.from({ length: 100 }, () => listing({
+    title: text(300), description: text(4000), claudeNote: text(500), url: longUrl,
+  }));
+  expect(Buffer.byteLength(JSON.stringify(listings))).toBeGreaterThan(1024 * 1024);
+  expect(await upload(listings)).toMatchObject({ rejected: [] });
+  expect((await client.query('SELECT 1 FROM listings')).rowCount).toBe(100);
+});
+
+test("doesn't read the body before checking the token", async () => {
+  const res = await api().post('/api/deals/sync/listings').set('Content-Type', 'application/json').send('{not json').expect(401);
+  expect(res.headers['cache-control']).toBe('no-store');
+  expect(res.body.name).not.toBe('SyntaxError');
+});
+
 describe('reposts', () => {
   test('join the first listing with the same source, title words and location', async () => {
     await upload([
