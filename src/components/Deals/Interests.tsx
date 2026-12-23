@@ -77,12 +77,20 @@ function InterestCard({ interest, onEdit, onPause, onDelete }: {
   );
 }
 
-function fieldsOf(interest: Interest): InterestFields {
+// Without any site that has since been removed from the server's list, because
+// it would be refused.
+function fieldsOf(interest: Interest, knownSources: string[]): InterestFields {
   const {
-    name, category, searchTerms, sources, sourceCategories, maxPriceCents, maxDistanceMiles, sizes, department, priority,
+    name, category, searchTerms, sourceCategories, maxPriceCents, maxDistanceMiles, sizes, department, priority,
   } = interest;
+  const sources = interest.sources.filter((source) => knownSources.includes(source));
   return {
-    name, category, searchTerms, sources, sourceCategories, maxPriceCents, maxDistanceMiles, sizes, department, priority,
+    name,
+    category,
+    searchTerms,
+    sources,
+    sourceCategories: Object.fromEntries(Object.entries(sourceCategories).filter(([source]) => sources.includes(source))),
+    maxPriceCents, maxDistanceMiles, sizes, department, priority,
   };
 }
 
@@ -157,7 +165,7 @@ export default function Interests() {
         {!data.interests.length && <p>No interests yet.</p>}
         {data.interests.map((interest) => (interest.id === editing ? form(interest) : (
           <InterestCard key={interest.id} interest={interest} onEdit={() => setEditing(interest.id)}
-            onPause={() => save(interest.id, { ...fieldsOf(interest), priority: 'paused' })}
+            onPause={() => save(interest.id, { ...fieldsOf(interest, status.sources), priority: 'paused' })}
             onDelete={() => remove(interest.id)} />
         )))}
       </div>
