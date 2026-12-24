@@ -66,8 +66,10 @@ async function getFunnel() {
 
 async function getLearning(weeks, start) {
   const votes = (await countVotesByPick('UTC', start)).filter(({ pickedAs }) => pickedAs !== 'uncertain');
-  const count = (kind) => votes.filter(({ pickedAs }) => pickedAs === kind).length;
-  if (Math.min(count('top'), count('random')) < MIN_WEEKS) return null;
+  // Only a week with both kinds compares them.
+  const topWeeks = new Set(votes.filter(({ pickedAs }) => pickedAs === 'top').map(({ week }) => week));
+  const compared = votes.filter(({ pickedAs, week }) => pickedAs === 'random' && topWeeks.has(week));
+  if (compared.length < MIN_WEEKS) return null;
   return { weeks: weeks.slice(weeks.indexOf(votes[0].week)), votes };
 }
 

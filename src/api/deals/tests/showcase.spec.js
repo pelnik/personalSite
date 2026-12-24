@@ -206,9 +206,9 @@ describe('charts', () => {
     ]);
   });
 
-  test('needs three weeks of top and random picks', async () => {
-    const addWeek = async (daysBack) => {
-      const names = ['top', 'uncertain', 'random'].map((pick) => `${pick}-${daysBack}`);
+  test('needs three weeks with both top and random picks', async () => {
+    const addWeek = async (daysBack, picks = ['top', 'uncertain', 'random']) => {
+      const names = picks.map((pick) => `${pick}-${daysBack}`);
       await upload(names.map((sourceId) => listing({ sourceId })), daysAgo(daysBack));
       await addReport(daysBack * 24 + 1, Object.fromEntries(names.map((name) => [name, name.split('-')[0]])));
       for (const name of names) await addVote(name, name.startsWith('top') ? 'up' : 'down');
@@ -218,14 +218,16 @@ describe('charts', () => {
       );
     };
     await addWeek(0);
-    await addWeek(28);
+    await addWeek(35);
+    await addWeek(21, ['top']);
+    await addWeek(7, ['random']);
     expect((await showcase()).learning).toBeNull();
     await addWeek(14);
     const { weeks, votes } = (await showcase()).learning;
-    // Starts at the first vote and keeps the empty weeks between.
-    expect(weeks).toHaveLength(5);
+    // Starts at the first vote and keeps the week with none.
+    expect(weeks).toHaveLength(6);
     expect(votes[0]).toEqual({ week: weeks[0], pickedAs: 'random', up: 0, votes: 1 });
-    expect(votes.map(({ pickedAs }) => pickedAs)).toEqual(['random', 'top', 'random', 'top', 'random', 'top']);
+    expect(votes.map(({ pickedAs }) => pickedAs)).toEqual(['random', 'top', 'top', 'random', 'top', 'random', 'random', 'top']);
   });
 
   test('compares the rankings once there are three days of it, and says when the model took over', async () => {
