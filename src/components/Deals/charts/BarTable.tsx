@@ -33,7 +33,7 @@ export default function BarTable({ title, note, heading, rows, series, share }: 
                     <div key={key} className="deals-bar-line">
                       {/* Leaves room for the number beside the longest bar. */}
                       <span style={{ background: color, width: `calc((100% - 3.5rem) * ${(values[key] ?? 0) / most})` }} aria-hidden="true" />
-                      {values[key] ?? 0}
+                      {(values[key] ?? 0).toLocaleString('en-US')}
                       {series.length > 1 && <span className="deals-hidden"> {label}</span>}
                     </div>
                   ))}

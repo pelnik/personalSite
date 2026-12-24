@@ -76,6 +76,15 @@ async function seedDeals(deals) {
         item.endsAt, fromNow(-index), score]
     );
   }
+  // The only auction that has ended, so the only one the public page may show once it's rated.
+  await deals.client.query(
+    `INSERT INTO listings
+       (source, source_id, url, title, title_key, location, category, price_type, price_cents, value_cents, claude_note,
+        auction_ends_at, first_seen_at, last_seen_at, repost_group_id)
+     VALUES ('gsa', '900', 'https://www.gsaauctions.gov/item/900', 'Map cabinet', 'map cabinet', 'Provo, UT', 'Furniture', 'bid', 7500,
+       30000, 'Drawers slide well.', $1, $2, $1, currval(pg_get_serial_sequence('listings', 'id')))`,
+    [fromNow(-24), fromNow(-96)]
+  );
   const [garden, bookcases] = [await deals.saveInterest(INTERESTS[0]), await deals.saveInterest(INTERESTS[1])];
   await deals.saveSearches('shop', fromNow(-5), [garden]);
   await deals.client.query(

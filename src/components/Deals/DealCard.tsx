@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import type { ListingChange } from './applyChange';
-import { errorMessage, saveIgnored, saveVote, type Listing, type PickedAs, type Vote, type VoteReason } from './dealsApi';
+import { errorMessage, saveIgnored, savePublic, saveVote, type Listing, type PickedAs, type Vote, type VoteReason } from './dealsApi';
 import { formatCents, formatDateTime, formatPrice, matchLevel, REASONS } from './format';
 
 const CONDITIONS = { new: 'New', like_new: 'Like new', good: 'Good condition', fair: 'Fair condition', poor: 'Poor condition' };
@@ -46,6 +46,10 @@ export default function DealCard({ listing, token, pickedAs, restoreLabel, onCha
     { ignoredAt: ignored ? new Date().toISOString() : null }, { ignoredAt }, () => saveIgnored(token, id, ignored)
   );
 
+  const setPublic = (isPublic: boolean) => save(
+    { public: isPublic }, { public: listing.public }, () => savePublic(token, id, isPublic)
+  );
+
   const heading = (
     <h2 id={titleId}>
       {url ? <a href={url} target="_blank" rel="noopener noreferrer">{title}</a> : title ?? 'No longer listed'}
@@ -75,6 +79,10 @@ export default function DealCard({ listing, token, pickedAs, restoreLabel, onCha
   ].filter(Boolean);
   const labels = [score !== null && `${matchLevel(score)} match`, pickedAs && PICKS[pickedAs]].filter(Boolean);
 
+  // The same rule as IS_PUBLIC in the API's db/showcase.js.
+  const isPublic = listing.public ?? (listing.source === 'gsa' && listing.priceType === 'bid');
+  const isRunning = listing.priceType === 'bid' && (!auctionEndsAt || new Date(auctionEndsAt) > new Date());
+
   return (
     <article className="deal-card" aria-labelledby={titleId}>
       {heading}
@@ -101,6 +109,14 @@ export default function DealCard({ listing, token, pickedAs, restoreLabel, onCha
             <button key={reason} type="button" aria-pressed={vote.reason === reason} aria-disabled={saving}
               onClick={() => toggleReason(reason)}>{label}</button>
           ))}
+        </div>
+      )}
+      {vote && (
+        <div className="deal-buttons deal-visibility">
+          <button type="button" aria-disabled={saving} onClick={() => setPublic(!isPublic)}>
+            {isPublic ? 'Keep private' : 'Show publicly'}
+          </button>
+          <span>{!isPublic ? 'Private' : isRunning ? 'Public once the auction ends' : 'Public'}</span>
         </div>
       )}
       {alert}

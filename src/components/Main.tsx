@@ -12,6 +12,7 @@ const DealsReport = lazy(() => import('./Deals/DealsReport'));
 const AllDeals = lazy(() => import('./Deals/AllDeals'));
 const Interests = lazy(() => import('./Deals/Interests'));
 const DealsDiagnostics = lazy(() => import('./Deals/DealsDiagnostics'));
+const DealFinderShowcase = lazy(() => import('./Deals/DealFinderShowcase'));
 const ResetPasswordPage = lazy(() => import('./Auth/ResetPasswordPage'));
 const Diagnostics = lazy(() => import('./Diagnostics/Diagnostics'));
 const Snake = lazy(() => import('./portfolio/snake/Snake'));
@@ -48,6 +49,7 @@ function Main() {
           <Route path="/deals/all" element={<RequireAdmin><AllDeals /></RequireAdmin>} />
           <Route path="/deals/interests" element={<RequireAdmin><Interests /></RequireAdmin>} />
           <Route path="/deals/diagnostics" element={<RequireAdmin><DealsDiagnostics /></RequireAdmin>} />
+          <Route path="/deal-finder" element={<DealFinderShowcase />} />
           <Route path="/reset" element={<ResetPasswordPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

@@ -14,7 +14,7 @@ export function formatCents(cents: number) {
   });
 }
 
-export function formatPrice({ priceType, priceCents, shippingCents }: Listing) {
+export function formatPrice({ priceType, priceCents, shippingCents }: Pick<Listing, 'priceType' | 'priceCents' | 'shippingCents'>) {
   if (priceCents === null) return priceType === 'bid' ? 'No bid shown' : 'No price shown';
   const price = priceType === 'bid' ? `Current bid ${formatCents(priceCents)}` : formatCents(priceCents);
   if (shippingCents === null) return price;

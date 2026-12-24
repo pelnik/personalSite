@@ -1,3 +1,5 @@
+const stats = require('./stats');
+
 module.exports = {
   client: require('./client'),
   ...require('./schema'),
@@ -7,6 +9,8 @@ module.exports = {
   ...require('./votes'),
   ...require('./interests'),
   ...require('./status'),
-  ...require('./stats'),
+  getStats: stats.getStats,
+  getRuns: stats.getRuns,
+  ...require('./showcase'),
   ...require('./seed'),
 };
